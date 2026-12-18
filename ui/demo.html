@@ -588,7 +588,7 @@
             <dl class="defs">
               <dt>“Add your AI key to start”</dt><dd>Save a key in Settings → AI provider, or switch the key source to an environment variable.</dd>
               <dt>Red banner “Last run stopped: HTTP 401 / 403”</dt><dd>The key is wrong, expired or not allowed for that model. Paste it again and press <i>Test connection</i>. The job is still in the inbox.</dd>
-              <dt>“HTTP 404 … model”</dt><dd>The model name doesn't exist for this provider: press <i>Load models</i> and pick one.</dd>
+              <dt>“The model … is not available for this key”</dt><dd>Providers retire models (for example Google retired <code>gemini-2.5-pro</code> for new keys). The red banner on Home offers <i>Switch to … and retry</i> when the provider suggests a replacement, or <i>Choose a model</i>, which opens Settings and loads the models your key can use. Your waiting jobs stay in the inbox.</dd>
               <dt>“HTTP 429” or slow runs</dt><dd>Rate limit: the app waits and retries automatically. Raise <i>Retries</i> in AI provider → Advanced, or use a higher-tier key.</dd>
               <dt>A job lands in <code>failed</code></dt><dd>Open its <code>ERROR.md</code> (Jobs screen). Make the instructions more specific, split the job, try a stronger model, or raise fix-and-retry rounds; then put the files back in the inbox.</dd>
               <dt>“The script was stopped after 300 seconds”</dt><dd>Very large file or a slow approach: raise the time limit in Automation.</dd>

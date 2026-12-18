@@ -330,8 +330,7 @@
     const ready = st.queue.filter((j) => j.state === 'ready').length, waiting = st.queue.filter((j) => j.state !== 'ignored').length;
     $('#sQueue').textContent = waiting; $('#sQueueB').textContent = ready ? `${ready} ready` : '';
     const rq = $('#rQueue'); rq.hidden = !waiting; rq.textContent = waiting;
-    const err = $('#errBanner');
-    err.hidden = !st.last_error; err.textContent = st.last_error ? `Last run stopped: ${st.last_error}` : '';
+    renderError(st.last_error, st.last_error_fix);
 
     const q = $('#queue');
     q.innerHTML = st.queue.length ? '' : '<li class="empty-li">Nothing waiting. Drop a file above.</li>';
@@ -367,6 +366,37 @@
       if ((saved || S).automation.notify_when_done || ev.kind === 'error') toast(ev.text, ev.kind, ev.folder);
       if (ev.kind === 'done' || ev.kind === 'failed') { loadRecent(); if ($('#v-jobs').classList.contains('on')) loadJobs(); }
     });
+  }
+
+  let errShown = null;
+  function renderError(msg, fix) {
+    const key = JSON.stringify([msg, fix]);
+    if (key === errShown) return;  // don't rebuild while the user may be clicking
+    errShown = key;
+    const box = $('#errBanner');
+    box.hidden = !msg;
+    box.replaceChildren();
+    if (!msg) return;
+    const p = document.createElement('span'); p.textContent = `Last run stopped: ${msg}`; box.appendChild(p);
+    if (fix && fix.kind === 'model') {
+      if (fix.model) {
+        const b = document.createElement('button'); b.className = 'btn small primary'; b.type = 'button';
+        b.textContent = `Switch to ${fix.model} and retry`;
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const r = await call('switch_model', fix.model);
+            saved = clone(r.settings); S = clone(r.settings); fillForm(); markDirty(); showModel();
+            toast(`Now using ${fix.model}. Running the inbox again…`);
+          } catch (e) { toast(e.message, 'error'); b.disabled = false; }
+        };
+        box.appendChild(b);
+      }
+      const c = document.createElement('button'); c.className = 'btn small'; c.type = 'button';
+      c.textContent = 'Choose a model';
+      c.onclick = () => { go('settings', 'ai'); setTimeout(() => $('#loadModels').click(), 300); };
+      box.appendChild(c);
+    }
   }
 
   // ---------- jobs ----------

@@ -117,6 +117,20 @@ class Api:
         return {"settings": saved, "note": "" if msg in ("", "ok") else msg}
 
     @safe
+    def switch_model(self, model: str):
+        """Saves a new model name, clears the error and runs the inbox again."""
+        model = (model or "").strip()
+        if not model:
+            raise ValueError("No model name given.")
+        data = self._s.get()
+        data["ai"]["model"] = model
+        saved = self._s.save(data)
+        self._e.last_error, self._e.last_error_fix = "", None
+        self._e.log(f"Model changed to {model}.")
+        self._e.run_now()
+        return {"settings": saved}
+
+    @safe
     def reset_settings(self):
         return {"settings": self._s.reset()}
 

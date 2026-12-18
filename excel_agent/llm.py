@@ -7,6 +7,7 @@ client covers them. Only the standard library is used.
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -77,6 +78,31 @@ def _short_error(text: str) -> str:
         return text[:400]
 
 
+MODEL_HINT = re.compile(r"(?:use|try|switch to)\s+(?:the\s+)?(?:model\s+)?[`'\"]?(?:models/)?([A-Za-z0-9][\w.:/-]*[A-Za-z0-9])", re.I)
+
+
+def _model_problem(e: "LLMError", model: str) -> "LLMError | None":
+    """A 404/400 about the model itself becomes an error that names the fix."""
+    status = getattr(e, "status", None)
+    body = (getattr(e, "body", "") or str(e))
+    low = body.lower()
+    if status not in (400, 404) or "model" not in low:
+        return None
+    if not any(w in low for w in ("not found", "no longer available", "not available", "does not exist",
+                                  "not supported", "unknown model", "invalid model", "deprecated", "decommissioned")):
+        return None
+    m = MODEL_HINT.search(_short_error(body))
+    suggested = m.group(1).rstrip(".") if m else ""
+    if suggested.lower() == (model or "").lower():
+        suggested = ""
+    msg = f"The model “{model}” is not available for this key."
+    msg += (f" The provider suggests “{suggested}”." if suggested else "")
+    msg += " Pick another in Settings → AI provider → Load models."
+    err = LLMError(msg)
+    err.status, err.body, err.fix = status, body, {"kind": "model", "model": suggested}
+    return err
+
+
 def _token_param(ai: dict) -> str:
     p = ai.get("token_param", "auto")
     if p != "auto":
@@ -126,6 +152,9 @@ def chat(ai: dict, messages: list[dict], log=lambda *_: None, tools: list[dict] 
                 tp = other
                 log(f"Provider wants {other}; retrying.")
                 continue
+            better = _model_problem(e, body["model"])
+            if better:
+                raise better from None
             if status in (429, 500, 502, 503, 504) and tries < int(ai.get("retries_on_rate_limit", 3)):
                 tries += 1
                 wait = float(getattr(e, "retry_after", None) or 0) or min(60, 5 * 2 ** tries)

@@ -28,7 +28,7 @@ PROVIDERS = {
     "gemini": {
         "label": "Google Gemini",
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "model": "gemini-2.5-pro",
+        "model": "gemini-3.8-flash",
         "auth": "bearer",
         "token_param": "max_tokens",
         "key_help": "Create a key in Google AI Studio → Get API key.",

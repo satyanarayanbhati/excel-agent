@@ -39,6 +39,7 @@ class Engine:
         self.current = None  # {"job", "step", "attempt", "started"}
         self.last_run = None
         self.last_error = ""
+        self.last_error_fix = None
         self.next_run = time.time() + 10
         self._stop = threading.Event()
         self._proc = None
@@ -83,6 +84,7 @@ class Engine:
             "current": self.current,
             "last_run": self.last_run,
             "last_error": self.last_error,
+            "last_error_fix": self.last_error_fix,
             "next_run": self.next_run if a["auto_run"] else None,
             "in_hours": self._in_hours(a),
             "event_seq": self.event_seq,
@@ -145,6 +147,7 @@ class Engine:
                     self.log("Inbox empty: nothing to do.")
                 return
             self.last_error = ""
+            self.last_error_fix = None
             self.log(f"Found {len(found['ready'])} job(s): " + ", ".join(j["name"] for j in found["ready"]))
             for job in found["ready"]:
                 if self._stop.is_set():
@@ -155,6 +158,7 @@ class Engine:
                 except llm.LLMError as e:
                     # A provider or key problem is not the job's fault: leave it in the inbox.
                     self.last_error = str(e)
+                    self.last_error_fix = getattr(e, "fix", None)
                     self.log(f"{job['name']}: AI provider error, job left in the inbox: {e}", "error")
                     self.event("error", f"AI provider error: {e}")
                     break
