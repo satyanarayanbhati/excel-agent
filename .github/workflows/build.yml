@@ -29,6 +29,8 @@ jobs:
       - name: Excel recalculation self-test (skips if Excel is absent)
         run: python -c "from excel_agent import recalc; print(recalc.self_test('auto'))"
       - run: pyinstaller --noconfirm --clean ExcelAgent.spec
+      - name: Smoke test the packaged app
+        run: python scripts/smoke_frozen.py dist\ExcelAgent\ExcelAgent.exe
       - name: Zip
         run: Compress-Archive -Path dist\ExcelAgent\* -DestinationPath dist\Excel-Agent-windows.zip
       - name: Installer
@@ -51,6 +53,8 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -r requirements-build.txt
       - run: pyinstaller --noconfirm --clean ExcelAgent.spec
+      - name: Smoke test the packaged app
+        run: python scripts/smoke_frozen.py "dist/Excel Agent.app/Contents/MacOS/ExcelAgent"
       - run: cd dist && ditto -c -k --keepParent "Excel Agent.app" Excel-Agent-mac.zip
       - uses: actions/upload-artifact@v4
         with:
