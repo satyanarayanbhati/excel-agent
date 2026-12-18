@@ -1,0 +1,2 @@
+Outfit by the Outfit Project Authors, licensed under the SIL Open Font License 1.1
+(https://openfontlicense.org). Latin subset from Google Fonts, bundled so the app works offline.

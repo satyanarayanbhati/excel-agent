@@ -1,0 +1,58 @@
+name: Build desktop apps
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy openpyxl xlrd odfpy keyring
+      - run: python tests/test_engine.py
+      - run: python tests/test_edit_mode.py
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-build.txt
+      - run: python tests/test_engine.py
+      - run: python tests/test_edit_mode.py
+      - name: Excel recalculation self-test (skips if Excel is absent)
+        run: python -c "from excel_agent import recalc; print(recalc.self_test('auto'))"
+      - run: pyinstaller --noconfirm --clean ExcelAgent.spec
+      - name: Zip
+        run: Compress-Archive -Path dist\ExcelAgent\* -DestinationPath dist\Excel-Agent-windows.zip
+      - name: Installer
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" scripts\installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Excel-Agent-windows
+          path: |
+            dist/Excel-Agent-windows.zip
+            dist/Excel-Agent-Setup.exe
+
+  mac:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-build.txt
+      - run: pyinstaller --noconfirm --clean ExcelAgent.spec
+      - run: cd dist && ditto -c -k --keepParent "Excel Agent.app" Excel-Agent-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Excel-Agent-mac
+          path: dist/Excel-Agent-mac.zip

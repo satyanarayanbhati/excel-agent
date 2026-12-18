@@ -1,0 +1,10 @@
+.venv/
+.build-venv/
+build/
+dist/
+__pycache__/
+*.pyc
+.DS_Store
+*.spec.bak
+.pytest_cache/
+*.log
