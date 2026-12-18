@@ -261,6 +261,15 @@
               <div class="grid2">
                 <div><label for="ai_max_output_tokens">Max output tokens</label><input id="ai_max_output_tokens" data-k="ai.max_output_tokens" type="number" min="0" step="1000"></div>
                 <div><label for="ai_temperature">Temperature</label><input id="ai_temperature" data-k="ai.temperature" type="number" min="0" max="2" step="0.1"></div>
+                <div><label for="ai_reasoning">Reasoning effort</label>
+                  <select id="ai_reasoning" data-k="ai.reasoning_effort">
+                    <option value="auto">Automatic (Low for Gemini, provider default otherwise)</option>
+                    <option value="default">Provider default (don't send)</option>
+                    <option value="none">None (fastest, if the model allows)</option>
+                    <option value="low">Low (fast)</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High (slowest, most careful)</option>
+                  </select></div>
                 <div><label class="check"><input type="checkbox" id="ai_send_temperature" data-k="ai.send_temperature"> Send temperature (turn off for reasoning models that refuse it)</label></div>
                 <div><label for="ai_request_timeout">Request timeout (seconds)</label><input id="ai_request_timeout" data-k="ai.request_timeout" type="number" min="30" max="1800"></div>
                 <div><label for="ai_retries">Retries on rate limits / server errors</label><input id="ai_retries" data-k="ai.retries_on_rate_limit" type="number" min="0" max="10"></div>
@@ -469,6 +478,7 @@
               </tbody>
             </table>
             <p>Accepted files: <code>.xlsx</code> <code>.xlsm</code> <code>.xls</code> <code>.csv</code> <code>.tsv</code> <code>.ods</code>. Results are always <code>.xlsx</code> (or <code>.xlsm</code> when the input had macros).</p>
+            <p><b>Instructions without a file</b> only build a <i>new</i> workbook from your words. The agent never looks at your folders by itself, so to work on your data, attach the file(s). If you forget, Home warns you before sending, and the agent reports which files it needs instead of making data up.</p>
             <p><b>Questions</b> work too: “Which region grew most?” is answered under <i>Answers</i> in the report, with the number and how it was found.</p>
             <p><b>Standing rules</b> (Settings) add instructions automatically to files whose name matches a pattern, e.g. every <code>sales*</code> file gets “totals by region and month”.</p>
             <p><b>Google Sheets:</b> in Google Sheets use File → Download → Microsoft Excel (.xlsx), drop that file here, and bring the result back with File → Import.</p>
@@ -589,6 +599,7 @@
               <dt>“Add your AI key to start”</dt><dd>Save a key in Settings → AI provider, or switch the key source to an environment variable.</dd>
               <dt>Red banner “Last run stopped: HTTP 401 / 403”</dt><dd>The key is wrong, expired or not allowed for that model. Paste it again and press <i>Test connection</i>. The job is still in the inbox.</dd>
               <dt>“The model … is not available for this key”</dt><dd>Providers retire models (for example Google retired <code>gemini-2.5-pro</code> for new keys). The red banner on Home offers <i>Switch to … and retry</i> when the provider suggests a replacement, or <i>Choose a model</i>, which opens Settings and loads the models your key can use. Your waiting jobs stay in the inbox.</dd>
+              <dt>“The AI did not answer within … s” or jobs that seem to do nothing</dt><dd>Some models (for example newer Gemini models) think for minutes before answering. Activity shows how long the agent has been waiting. Set <i>Reasoning effort</i> to Low in Settings → AI provider → Advanced (Automatic already does this for Gemini), choose a faster model, or raise the request timeout. Jobs stay in the inbox until it works.</dd>
               <dt>“HTTP 429” or slow runs</dt><dd>Rate limit: the app waits and retries automatically. Raise <i>Retries</i> in AI provider → Advanced, or use a higher-tier key.</dd>
               <dt>A job lands in <code>failed</code></dt><dd>Open its <code>ERROR.md</code> (Jobs screen). Make the instructions more specific, split the job, try a stronger model, or raise fix-and-retry rounds; then put the files back in the inbox.</dd>
               <dt>“The script was stopped after 300 seconds”</dt><dd>Very large file or a slow approach: raise the time limit in Automation.</dd>

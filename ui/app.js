@@ -9,6 +9,7 @@
   let S = null;          // settings being edited
   let saved = null;      // settings as saved
   let staged = [];       // files waiting to be sent: {name, size, b64?|path?}
+  let noFileOk = false;  // the user confirmed sending instructions without a file
   let lastLog = 0, lastEvent = 0, polling = null, currentJob = null;
 
   // ---------- helpers ----------
@@ -294,6 +295,7 @@
   $$('input[name=jobmode]').forEach((r) => (r.onchange = () => ($('#modeHint').textContent = MODE_HINTS[jobMode()])));
   $('#modeHint').textContent = MODE_HINTS.auto;
   $$('#examples .chip').forEach((c) => (c.onclick = () => { $('#instr').value = c.dataset.t; $('#instr').focus(); }));
+  $('#instr').addEventListener('input', () => { noFileOk = false; $('#composeMsg').classList.remove('warn'); });
   $('#clearStage').onclick = () => { staged = []; renderStaged(); $('#instr').value = ''; $('#jobName').value = ''; $('#composeMsg').textContent = ''; };
   $('#compose').onsubmit = async (e) => {
     e.preventDefault();
@@ -301,6 +303,14 @@
     const files = staged.map((f) => (f.path ? { path: f.path } : { name: f.name, b64: f.b64 }));
     const instr = $('#instr').value.trim();
     if (!files.length && !instr) { $('#composeMsg').textContent = 'Drop a file or write what you want built.'; return; }
+    const needsData = /\b(files?|sheets?|spreadsheets?|workbooks?|data|rows?|columns?|records?|sales|customers?|combine|merge|consolidat\w*|clean|analy[sz]\w*|compare|my|this|these|inbox)\b/i;
+    if (!files.length && needsData.test(instr) && !noFileOk) {
+      noFileOk = true;
+      $('#composeMsg').textContent = 'No spreadsheet is attached. Without a file the agent can only build a new workbook from your words (it will not see any of your files). Drop your file(s) above, or press Send again to continue without one.';
+      $('#composeMsg').classList.add('warn');
+      return;
+    }
+    noFileOk = false; $('#composeMsg').classList.remove('warn');
     $('#send').disabled = true;
     try {
       const r = await call('add_job', files, instr, $('#jobName').value.trim(), $('#runNow').checked, jobMode());
@@ -318,6 +328,8 @@
   async function poll() {
     let st;
     try { st = await call('status', lastLog, lastEvent); } catch (e) { return; }
+    const waited = st.running && st.current?.step_started ? Math.max(0, Math.round(st.now - st.current.step_started)) : 0;
+    const waitTxt = waited >= 10 ? ` · ${waited >= 60 ? Math.floor(waited / 60) + 'm ' : ''}${waited % 60}s` : '';
     const a = (saved || S).automation;
     const el = $('#agentState');
     let cls = 'idle', txt = 'Idle';
@@ -325,7 +337,7 @@
     else if (st.last_error) { cls = 'err'; txt = 'Needs attention'; }
     else if (!a.auto_run) { cls = 'off'; txt = 'Automatic checks off'; }
     el.className = 'state ' + cls; el.querySelector('span').textContent = txt;
-    $('#nextRun').textContent = st.running ? (st.current?.step || '') :
+    $('#nextRun').textContent = st.running ? `${st.current?.step || ''}${waitTxt}` :
       st.next_run ? `· next ${fmtTime(st.next_run)}${st.in_hours ? '' : ' (outside hours)'}` : '';
     const ready = st.queue.filter((j) => j.state === 'ready').length, waiting = st.queue.filter((j) => j.state !== 'ignored').length;
     $('#sQueue').textContent = waiting; $('#sQueueB').textContent = ready ? `${ready} ready` : '';
@@ -345,7 +357,7 @@
     const now = $('#nowCard');
     now.innerHTML = '';
     const b = document.createElement('b');
-    b.textContent = st.running ? `${st.current?.job || 'Checking the inbox'} — ${st.current?.step || ''}${st.current?.attempt ? ` (attempt ${st.current.attempt})` : ''}` :
+    b.textContent = st.running ? `${st.current?.job || 'Checking the inbox'} — ${st.current?.step || ''}${st.current?.attempt ? ` (attempt ${st.current.attempt})` : ''}${waitTxt}` :
       st.last_run ? `Idle. Last run ${fmtTime(st.last_run)}.` : 'Idle.';
     now.appendChild(b);
 

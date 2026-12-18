@@ -335,3 +335,5 @@ fieldset.card > legend + * { clear: both; }
   .view { padding-left: 16px; }
   table { font-size: 13px; }
 }
+
+#composeMsg.warn { color: var(--warn); font-weight: 500; }

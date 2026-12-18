@@ -60,9 +60,16 @@ def _request(url: str, headers: dict, body: dict | None, timeout: float) -> dict
         err.retry_after = e.headers.get("Retry-After")
         raise err from None
     except urllib.error.URLError as e:
+        if "timed out" in str(e.reason):
+            raise LLMError(
+                f"The AI did not answer within {timeout:.0f} s. Choose a faster model, set Reasoning effort to Low "
+                "(Settings → AI provider → Advanced), or raise the request timeout there.") from None
         raise LLMError(f"Could not reach {url}: {e.reason}") from None
     except TimeoutError:
-        raise LLMError(f"No answer from {url} within {timeout:.0f} s") from None
+        raise LLMError(
+            f"The AI did not answer within {timeout:.0f} s. The model may be overloaded or thinking at length: "
+            "choose a faster model, set Reasoning effort to Low (Settings → AI provider → Advanced), "
+            "or raise the request timeout there.") from None
 
 
 def _short_error(text: str) -> str:
@@ -81,20 +88,31 @@ def _short_error(text: str) -> str:
 MODEL_HINT = re.compile(r"(?:use|try|switch to)\s+(?:the\s+)?(?:model\s+)?[`'\"]?(?:models/)?([A-Za-z0-9][\w.:/-]*[A-Za-z0-9])", re.I)
 
 
+STOPWORDS = {"with", "the", "this", "that", "model", "models", "instead", "another", "a", "an", "it", "our", "latest"}
+RETIRED = ("not found", "no longer available", "is not available", "not available to", "does not exist",
+           "unknown model", "invalid model", "decommissioned", "deprecated", "has been retired", "was retired")
+
+
 def _model_problem(e: "LLMError", model: str) -> "LLMError | None":
-    """A 404/400 about the model itself becomes an error that names the fix."""
+    """A 404/400 that says the model itself is gone becomes an error naming the fix.
+    Refusals about a parameter (thinking, reasoning, temperature, tokens) are not this."""
     status = getattr(e, "status", None)
     body = (getattr(e, "body", "") or str(e))
     low = body.lower()
     if status not in (400, 404) or "model" not in low:
         return None
-    if not any(w in low for w in ("not found", "no longer available", "not available", "does not exist",
-                                  "not supported", "unknown model", "invalid model", "deprecated", "decommissioned")):
+    if any(w in low for w in ("thinking", "reasoning", "budget", "temperature", "max_tokens",
+                              "max_completion_tokens", "parameter", "argument")):
         return None
-    m = MODEL_HINT.search(_short_error(body))
-    suggested = m.group(1).rstrip(".") if m else ""
-    if suggested.lower() == (model or "").lower():
-        suggested = ""
+    if not any(w in low for w in RETIRED):
+        return None
+    suggested = ""
+    for m in MODEL_HINT.finditer(_short_error(body)):
+        cand = m.group(1).rstrip(".")
+        if (cand.lower() not in STOPWORDS and cand.lower() != (model or "").lower()
+                and len(cand) >= 4 and any(ch.isdigit() or ch == "-" for ch in cand)):
+            suggested = cand
+            break
     msg = f"The model “{model}” is not available for this key."
     msg += (f" The provider suggests “{suggested}”." if suggested else "")
     msg += " Pick another in Settings → AI provider → Load models."
@@ -124,6 +142,11 @@ def chat(ai: dict, messages: list[dict], log=lambda *_: None, tools: list[dict] 
         raise LLMError("No model is set (Settings → AI provider).")
     if ai.get("send_temperature", True):
         body["temperature"] = float(ai.get("temperature", 0.2))
+    effort = (ai.get("reasoning_effort") or "auto").lower()
+    if effort == "auto":
+        effort = config.PROVIDERS.get(ai.get("provider"), {}).get("reasoning_auto", "default")
+    if effort in ("none", "minimal", "low", "medium", "high"):
+        body["reasoning_effort"] = effort
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
@@ -140,6 +163,16 @@ def chat(ai: dict, messages: list[dict], log=lambda *_: None, tools: list[dict] 
         except LLMError as e:
             status = getattr(e, "status", None)
             low = (getattr(e, "body", "") or str(e)).lower()
+            if (status == 400 and "reasoning_effort" in body and "reasoning_effort" not in adjusted
+                    and any(w in low for w in ("reasoning", "thinking", "budget", "effort"))):
+                adjusted.add("reasoning_effort")
+                if body["reasoning_effort"] == "none":   # some models can't switch thinking off: try low
+                    body["reasoning_effort"] = "low"
+                    log("Model can't turn thinking off; retrying with low reasoning effort.")
+                else:
+                    body.pop("reasoning_effort")
+                    log("Provider rejected reasoning_effort; retrying without it.")
+                continue
             if status == 400 and "temperature" in low and "temperature" in body and "temperature" not in adjusted:
                 body.pop("temperature")
                 adjusted.add("temperature")

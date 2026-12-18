@@ -31,6 +31,7 @@ PROVIDERS = {
         "model": "gemini-3.8-flash",
         "auth": "bearer",
         "token_param": "max_tokens",
+        "reasoning_auto": "low",   # Gemini 3 models think at length by default; low keeps answers quick
         "key_help": "Create a key in Google AI Studio → Get API key.",
     },
     "custom": {
@@ -76,9 +77,10 @@ DEFAULTS: dict = {
         "extra_headers": "",           # JSON object, e.g. {"HTTP-Referer": "..."}
         "temperature": 0.2,
         "send_temperature": True,
+        "reasoning_effort": "auto",    # auto | default | none | low | medium | high
         "max_output_tokens": 16000,
         "token_param": "auto",         # auto | max_tokens | max_completion_tokens
-        "request_timeout": 240,
+        "request_timeout": 600,
         "retries_on_rate_limit": 3,
     },
     "workspace": {

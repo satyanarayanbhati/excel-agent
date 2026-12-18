@@ -176,6 +176,8 @@ class Engine:
     def _set(self, **kw):
         if self.current is None:
             self.current = {}
+        if "step" in kw and kw["step"] != self.current.get("step"):
+            kw["step_started"] = time.time()
         self.current.update(kw)
 
     def _check_stop(self):
