@@ -10,6 +10,7 @@
   let saved = null;      // settings as saved
   let staged = [];       // files waiting to be sent: {name, size, b64?|path?}
   let noFileOk = false;  // the user confirmed sending instructions without a file
+  let notSheetOk = false; // the user chose "send anyway" for a request that isn't spreadsheet work
   let lastLog = 0, lastEvent = 0, polling = null, currentJob = null;
 
   // ---------- helpers ----------
@@ -295,7 +296,7 @@
   $$('input[name=jobmode]').forEach((r) => (r.onchange = () => ($('#modeHint').textContent = MODE_HINTS[jobMode()])));
   $('#modeHint').textContent = MODE_HINTS.auto;
   $$('#examples .chip').forEach((c) => (c.onclick = () => { $('#instr').value = c.dataset.t; $('#instr').focus(); }));
-  $('#instr').addEventListener('input', () => { noFileOk = false; $('#composeMsg').classList.remove('warn'); });
+  $('#instr').addEventListener('input', () => { noFileOk = false; notSheetOk = false; $('#composeMsg').classList.remove('warn'); });
   $('#clearStage').onclick = () => { staged = []; renderStaged(); $('#instr').value = ''; $('#jobName').value = ''; $('#composeMsg').textContent = ''; };
   $('#compose').onsubmit = async (e) => {
     e.preventDefault();
@@ -303,6 +304,17 @@
     const files = staged.map((f) => (f.path ? { path: f.path } : { name: f.name, b64: f.b64 }));
     const instr = $('#instr').value.trim();
     if (!files.length && !instr) { $('#composeMsg').textContent = 'Drop a file or write what you want built.'; return; }
+    if (!files.length && !notSheetOk) {
+      let v = null;
+      try { v = await call('check_request', instr); } catch (e) { v = null; }
+      if (v && v.spreadsheet === false) {
+        notSheetOk = true;
+        const m = $('#composeMsg');
+        m.classList.add('warn');
+        m.textContent = `${v.reason} Nothing was sent and no AI credit was used. Try: “${v.examples[0]}” — or press Send again to send it anyway.`;
+        return;
+      }
+    }
     const needsData = /\b(files?|sheets?|spreadsheets?|workbooks?|data|rows?|columns?|records?|sales|customers?|combine|merge|consolidat\w*|clean|analy[sz]\w*|compare|my|this|these|inbox)\b/i;
     if (!files.length && needsData.test(instr) && !noFileOk) {
       noFileOk = true;
@@ -313,7 +325,9 @@
     noFileOk = false; $('#composeMsg').classList.remove('warn');
     $('#send').disabled = true;
     try {
-      const r = await call('add_job', files, instr, $('#jobName').value.trim(), $('#runNow').checked, jobMode());
+      const mode = notSheetOk && !files.length && jobMode() === 'auto' ? 'build' : jobMode();  // "send anyway"
+      const r = await call('add_job', files, instr, $('#jobName').value.trim(), $('#runNow').checked, mode);
+      notSheetOk = false;
       $('#composeMsg').textContent = `Added “${r.name}” to the inbox${$('#runNow').checked ? ' and started the agent.' : '. It runs at the next check.'}`;
       staged = []; renderStaged(); $('#instr').value = ''; $('#jobName').value = '';
       poll();
@@ -376,7 +390,7 @@
     st.events.forEach((ev) => {
       lastEvent = Math.max(lastEvent, ev.id);
       if ((saved || S).automation.notify_when_done || ev.kind === 'error') toast(ev.text, ev.kind, ev.folder);
-      if (ev.kind === 'done' || ev.kind === 'failed') { loadRecent(); if ($('#v-jobs').classList.contains('on')) loadJobs(); }
+      if (ev.kind === 'done' || ev.kind === 'failed' || ev.kind === 'skipped') { loadRecent(); if ($('#v-jobs').classList.contains('on')) loadJobs(); }
     });
   }
 

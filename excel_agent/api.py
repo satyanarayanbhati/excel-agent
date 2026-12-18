@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import __version__, autostart, config, dashboard, engine as eng, inbox, llm, recalc
+from . import __version__, autostart, config, dashboard, engine as eng, inbox, intent, llm, recalc
 
 
 def safe(fn):
@@ -154,6 +154,13 @@ class Api:
         if key:
             ai["_key"] = key.strip()
         return {"models": llm.list_models(ai)}
+
+    @safe
+    def check_request(self, text: str):
+        """Up-front check for instructions-only jobs (no AI call). The verdict is under
+        "spreadsheet" because "ok" means "the call worked" in this bridge."""
+        v = intent.check(text)
+        return {"spreadsheet": v["ok"], "reason": v["reason"], "examples": v["examples"]}
 
     @safe
     def recalc_status(self):

@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import checker, config, editor, inbox, llm, profiler, prompts
+from . import checker, config, editor, inbox, intent, llm, profiler, prompts
 
 LOG_RE = re.compile(r"^- (\S+) (\S+) \| (.+?) \| (.+?) \| (.*)$")
 CODE_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S)
@@ -196,6 +196,10 @@ class Engine:
                 request += Path(rf).read_text(encoding="utf-8", errors="replace").strip() + "\n"
             except OSError as e:
                 self.log(f"Could not read {rf}: {e}", "warn")
+        if job["kind"] == "request-only":
+            verdict = intent.check(request)
+            if not verdict["ok"]:
+                return self._skip_not_spreadsheet(job, request, verdict, today)
         mode, request = editor.decide_mode(job, request, s["modes"]["default"])
         self.log(f"  mode: {'edit the workbook in place (tools)' if mode == 'edit' else 'build with a Python script'}")
         if mode == "edit":
@@ -471,6 +475,21 @@ class Engine:
         self._move_inputs(job, self.settings.folder("archive"), today)
         self._append_log(job["name"], "done", summary)
 
+    def _skip_not_spreadsheet(self, job, request, verdict, today) -> dict:
+        dest = self._move_inputs(job, self.settings.folder("failed"), today)
+        (dest / "ERROR.md").write_text(
+            f"# {job['name']} — not a spreadsheet task ({today})\n\n"
+            f"**Request:** {request.strip()[:500]}\n\n"
+            f"{verdict['reason']}\n\nNo AI request was made, so this used no API credit.\n\n"
+            "## What you can ask\n" + "\n".join(f"- {e}" for e in verdict["examples"]) +
+            "\n\n## If this really is spreadsheet work\n"
+            "Add the spreadsheet(s) to the job, or start the request file with a line `#mode: build`, "
+            "then put it back in the inbox.\n", encoding="utf-8")
+        self._append_log(job["name"], "skipped", "Not a spreadsheet task; no AI request made")
+        self.log(f"⤼ {job['name']}: not a spreadsheet task, skipped (no AI request).", "warn")
+        self.event("skipped", f"{job['name']}: not a spreadsheet task, so it was skipped.", str(dest))
+        return {"name": job["name"], "status": "skipped", "folder": str(dest), "summary": "Not a spreadsheet task"}
+
     def _finish_failed(self, job, today, problems, agent_dir: Path, s) -> dict:
         dest = self._move_inputs(job, self.settings.folder("failed"), today)
         if s["privacy"]["keep_scripts"]:
@@ -537,6 +556,8 @@ class Engine:
             r = log.get((j["date"], re.sub(r"-\d+$", "", j["name"]))) or log.get((j["date"], j["name"]))
             j["summary"] = r["summary"] if r else ""
             j["time"] = r["time"] if r else ""
+            if r and r["status"] == "skipped":
+                j["status"] = "skipped"
         out.sort(key=lambda j: j["mtime"], reverse=True)
         return out
 

@@ -188,6 +188,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .pill { font: 500 12px/1 var(--font); border-radius: 999px; padding: 6px 10px; white-space: nowrap; background: var(--chip); }
 .pill.done, .pill.ready { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .pill.failed, .pill.ignored { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.pill.skipped { color: var(--muted); background: var(--chip); }
 .pill.copying { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
 
 /* ---------- dashboard ---------- */
