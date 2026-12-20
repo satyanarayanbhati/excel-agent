@@ -280,20 +280,35 @@
     renderStaged();
   }
   // ---------- quick actions ----------
+  const QA_ICONS = {
+    merge: '<path d="M4 6h10M4 12h10M4 18h10M17 9l3 3-3 3"/>',
+    clean: '<path d="M14 4l6 6M4 20l5-1 10-10-4-4L5 15z"/>',
+    dedupe: '<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/>',
+    split: '<path d="M12 4v6M12 10l-6 7M12 10l6 7M4 20h4M16 20h4"/>',
+    totals: '<path d="M17 5H7l6 7-6 7h10"/>',
+    compare: '<path d="M8 4v16M16 4v16M4 9h4M16 15h4"/>',
+    convert: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
+  };
+  function setTask(task) {
+    $$('#taskSeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.task === task)));
+    if (task === 'ai') qaSel = null;
+    else if (!qaSel && QA.length) qaSel = QA[0].id;
+    renderQAChips(); renderQAPanel(); refreshColumns();
+  }
+  $$('#taskSeg button').forEach((b) => (b.onclick = () => setTask(b.dataset.task)));
   function renderQAChips() {
     const box = $('#qaChips');
     box.innerHTML = '';
-    const mk = (id, label, ai) => {
+    QA.forEach((a) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.setAttribute('role', 'radio'); b.className = ai ? 'ai' : '';
-      b.setAttribute('aria-checked', String(qaSel === id));
-      b.innerHTML = ai ? '' : '<span class="bolt">⚡</span>';
-      b.append(label);
-      b.onclick = () => { qaSel = id; renderQAChips(); renderQAPanel(); refreshColumns(); };
+      b.type = 'button'; b.className = 'qa-card'; b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(qaSel === a.id));
+      b.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${QA_ICONS[a.id] || ''}</svg></span><b></b><small></small>`;
+      b.querySelector('b').textContent = a.label;
+      b.querySelector('small').textContent = a.short || '';
+      b.onclick = () => { qaSel = a.id; renderQAChips(); renderQAPanel(); refreshColumns(); };
       box.appendChild(b);
-    };
-    mk(null, 'Ask the AI', true);
-    QA.forEach((a) => mk(a.id, a.label, false));
+    });
   }
   function renderQAPanel() {
     const a = QA.find((x) => x.id === qaSel);
@@ -302,23 +317,28 @@
     if (!a) return;
     const n = staged.length;
     const need = a.max_files === a.min_files ? `${a.min_files}` : a.max_files ? `${a.min_files}–${a.max_files}` : `${a.min_files} or more`;
-    $('#qaHelp').textContent = `${a.help} Needs ${need} file(s); you have ${n}.`;
+    $('#qaHelp').textContent = `${a.help} Needs ${need} file${need === '1' ? '' : 's'} · you have ${n}.`;
     const box = $('#qaParams');
     const prev = qaParams();
     box.innerHTML = '';
     a.params.forEach((p) => {
       const id = `qa_${p.id}`;
+      if (p.show_if) {
+        const on = prev[p.show_if] !== undefined ? !!prev[p.show_if] : !!(a.params.find((q) => q.id === p.show_if) || {}).default;
+        if (!on) return;
+      }
       if (p.type === 'bool') {
         const l = document.createElement('label'); l.className = 'check';
         const i = document.createElement('input'); i.type = 'checkbox'; i.id = id;
         i.checked = prev[p.id] !== undefined ? !!prev[p.id] : !!p.default;
+        if (a.params.some((q) => q.show_if === p.id)) i.onchange = () => renderQAPanel();
         l.append(i, ' ' + p.label); box.appendChild(l);
         return;
       }
-      const l = document.createElement('label'); l.htmlFor = id; l.textContent = p.label + (p.required ? '' : ' (optional)');
+      const l = document.createElement('label'); l.htmlFor = id; l.textContent = p.label + (p.required || p.type === 'columns' ? '' : ' (optional)');
       box.appendChild(l);
       if (p.type === 'columns') {
-        const d = document.createElement('div'); d.className = 'cols'; d.id = id;
+        const d = document.createElement('div'); d.className = 'colpick'; d.id = id;
         const chosen = prev[p.id] || p.default || [];
         if (!qaColumns.length) { d.textContent = 'Add a file to choose columns.'; d.className = 'muted small'; }
         qaColumns.forEach((c) => {

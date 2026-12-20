@@ -78,40 +78,66 @@
         <form class="card compose" id="compose">
           <h2>What should it do?</h2>
           <div id="staged" class="staged"></div>
-          <div class="qa">
-            <div class="qa-h"><span>Task</span><small>Quick actions run instantly on this computer, with no AI</small></div>
-            <div class="qa-chips" id="qaChips" role="radiogroup" aria-label="Task"></div>
+
+          <div class="fld">
+            <span class="fld-l" id="taskLbl">Task</span>
+            <div class="seg2" id="taskSeg" role="radiogroup" aria-labelledby="taskLbl">
+              <button type="button" role="radio" data-task="ai" aria-checked="true">
+                <span class="t"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>Ask the AI</span>
+                <small>Any request, in your words</small>
+              </button>
+              <button type="button" role="radio" data-task="quick" aria-checked="false">
+                <span class="t"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></svg>Quick action</span>
+                <small>Instant, on this computer, no AI</small>
+              </button>
+            </div>
           </div>
+
           <div id="qaPanel" hidden>
+            <div class="fld">
+              <span class="fld-l" id="qaLbl">Choose an action</span>
+              <div class="qa-grid" id="qaChips" role="radiogroup" aria-labelledby="qaLbl"></div>
+            </div>
             <p class="qa-help" id="qaHelp"></p>
             <div class="qa-params" id="qaParams"></div>
             <p class="muted small" id="qaCols"></p>
           </div>
+
           <div id="aiPanel">
-          <fieldset class="modes" id="modePick">
-            <legend>How should it work?</legend>
-            <label><input type="radio" name="jobmode" value="auto" checked> Let the agent decide</label>
-            <label><input type="radio" name="jobmode" value="edit"> Edit my workbook in place</label>
-            <label><input type="radio" name="jobmode" value="build"> Build new workbooks</label>
-          </fieldset>
-          <p class="muted small" id="modeHint"></p>
-          <label for="instr">Instructions <span class="muted">(optional with a file)</span></label>
-          <textarea id="instr" rows="6" placeholder="e.g. Total sales by region and month, chart of monthly sales, top 10 customers. Which region grew most?"></textarea>
-          <div class="chips" id="examples">
-            <button type="button" class="chip" data-t="Clean this file: fix dates, spaces and numbers stored as text. List every change.">Clean it</button>
-            <button type="button" class="chip" data-t="Total by region and by month, with a chart of monthly sales, and the top 10 customers.">Totals + chart</button>
-            <button type="button" class="chip" data-t="Combine all files into one Data sheet with a Source file column, then compare them.">Merge files</button>
-            <button type="button" class="chip" data-t="Make a monthly household budget for next year with income, fixed costs, variable costs and savings rate.">New budget</button>
+            <div class="fld">
+              <span class="fld-l" id="modeLbl">How should it work?</span>
+              <div class="seg3" id="modePick" role="radiogroup" aria-labelledby="modeLbl">
+                <label><input type="radio" name="jobmode" value="auto" checked><span>Let it decide</span></label>
+                <label><input type="radio" name="jobmode" value="edit"><span>Edit in place</span></label>
+                <label><input type="radio" name="jobmode" value="build"><span>Build new</span></label>
+              </div>
+              <p class="fld-hint" id="modeHint"></p>
+            </div>
+            <div class="fld">
+              <label class="fld-l" for="instr">Instructions <span class="muted">(optional with a file)</span></label>
+              <textarea id="instr" rows="5" placeholder="e.g. Total sales by region and month, chart of monthly sales, top 10 customers. Which region grew most?"></textarea>
+              <div class="examples" id="examples">
+                <span class="muted small">Try:</span>
+                <button type="button" class="chip" data-t="Total by region and by month, with a chart of monthly sales, and the top 10 customers.">Totals + chart</button>
+                <button type="button" class="chip" data-t="Find the most useful insights in this data: trends, biggest and smallest, outliers and data problems.">Find insights</button>
+                <button type="button" class="chip" data-t="Which region grew most from the first month to the last, and by how much?">Ask a question</button>
+                <button type="button" class="chip" data-t="Make a monthly household budget for next year with income, fixed costs, variable costs and savings rate.">New budget</button>
+              </div>
+            </div>
           </div>
+
+          <div class="fld">
+            <label class="fld-l" for="jobName">Job name <span class="muted">(optional)</span></label>
+            <input id="jobName" type="text" placeholder="Taken from the file name">
           </div>
-          <label for="jobName">Job name <span class="muted">(optional)</span></label>
-          <input id="jobName" type="text" placeholder="Taken from the file name">
-          <label class="check"><input type="checkbox" id="runNow" checked> Start right away</label>
-          <div class="row gap">
-            <button class="btn primary" id="send" type="submit">Send to agent</button>
-            <button class="btn ghost" id="clearStage" type="button">Clear</button>
+          <div class="form-foot">
+            <label class="check"><input type="checkbox" id="runNow" checked> Start right away</label>
+            <div class="row gap">
+              <button class="btn" id="clearStage" type="button">Clear</button>
+              <button class="btn primary" id="send" type="submit">Send to agent</button>
+            </div>
           </div>
-          <p class="muted small" id="composeMsg" role="status"></p>
+          <p class="small" id="composeMsg" role="status"></p>
         </form>
       </div>
 
