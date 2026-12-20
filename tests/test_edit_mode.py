@@ -44,7 +44,7 @@ def make(tmp: Path, request: str):
     wb.create_sheet("Notes")["A1"] = "keep me"
     p = s.folder("inbox") / "budget.xlsx"
     wb.save(p)
-    (s.folder("inbox") / "budget.txt").write_text(request)
+    (s.folder("inbox") / "budget.txt").write_text(request, encoding="utf-8")
     old = time.time() - 600
     for f in s.folder("inbox").iterdir():
         os.utime(f, (old, old))
@@ -97,9 +97,9 @@ def test_edit_job_changes_only_what_was_asked():
         assert ws["B3"].value == 400 and wb["Notes"]["A1"].value == "keep me"
         rules = [r for cf in ws.conditional_formatting for r in cf.rules]
         assert rules and rules[0].formula == ["$D2>0"]
-        report = (out / "REPORT.md").read_text()
+        report = (out / "REPORT.md").read_text(encoding="utf-8")
         assert "Every change" in report and "Assumed" in report
-        steps = json.loads((out / "_agent" / "steps.json").read_text())
+        steps = json.loads((out / "_agent" / "steps.json").read_text(encoding="utf-8"))
         assert any(st["result"].startswith("ERROR: No sheet named 'Nope'") for st in steps)
         assert any(m.get("content", "").startswith("Use the tools") for m in seen if isinstance(m, dict) and m.get("role") == "user")
         original = load_workbook(next(s.folder("archive").iterdir()) / "budget.xlsx")

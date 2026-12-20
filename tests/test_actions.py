@@ -113,7 +113,7 @@ def test_quick_job_runs_without_ai():
         assert len(jobs) == 2 and all(j["status"] == "done" for j in jobs), [(j["name"], j["status"]) for j in jobs]
         assert time.time() - t0 < 20
         for j in jobs:
-            rep = (Path(j["folder"]) / "REPORT.md").read_text()
+            rep = (Path(j["folder"]) / "REPORT.md").read_text(encoding="utf-8")
             assert "no AI used" in rep
         assert not [p for p in s.folder("inbox").iterdir() if p.name != "README.txt"]
 

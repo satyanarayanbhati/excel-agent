@@ -82,9 +82,9 @@ def test_guard_blocks_network_and_outside_writes():
         s, e = run_with([NETWORK, WRITE_OUTSIDE, NETWORK], Path(t))
         jobs = e.jobs()
         assert jobs and jobs[0]["status"] == "failed"
-        err = (Path(jobs[0]["folder"]) / "ERROR.md").read_text()
+        err = (Path(jobs[0]["folder"]) / "ERROR.md").read_text(encoding="utf-8")
         assert "Blocked by Excel Agent" in err
-        logs = "\n".join((Path(jobs[0]["folder"]) / "_agent" / f"run_{i}.log").read_text() for i in (1, 2))
+        logs = "\n".join((Path(jobs[0]["folder"]) / "_agent" / f"run_{i}.log").read_text(encoding="utf-8") for i in (1, 2))
         assert "network access" in logs and "writing outside the job folder" in logs
     assert not target.exists()
 

@@ -57,7 +57,7 @@ def test_inbox_request_is_skipped_without_ai_call():
         assert not calls, "the AI must not be called"
         jobs = e.jobs()
         assert jobs and jobs[0]["status"] == "skipped", jobs
-        err = (Path(jobs[0]["folder"]) / "ERROR.md").read_text()
+        err = (Path(jobs[0]["folder"]) / "ERROR.md").read_text(encoding="utf-8")
         assert "not a spreadsheet task" in err and "no API credit" in err
         assert e.read_log()[0]["status"] == "skipped"
 
@@ -66,7 +66,7 @@ def test_send_anyway_passes_the_check():
     with tempfile.TemporaryDirectory() as t:
         ib = Path(t)
         r = inbox.add_job(ib, [], "#mode: build\nwrite a poem")
-        text = (ib / f"{r['name']}.txt").read_text()
+        text = (ib / f"{r['name']}.txt").read_text(encoding="utf-8")
         assert intent.check(text)["ok"]
 
 
