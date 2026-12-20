@@ -472,13 +472,17 @@
               <li><b>1 · Drop</b><span>You drop a file on Home (or into the inbox folder), with optional instructions.</span></li>
               <li><b>2 · Pick up</b><span>The agent finds the job: right away with <i>Start right away</i> or <i>Run now</i>, otherwise at the next automatic check.</span></li>
               <li><b>3 · Read</b><span>It profiles each sheet: header row, column types, blanks, duplicates, sample rows.</span></li>
-              <li><b>4 · Choose a way</b><span><i>Build</i> new workbooks with a script, or <i>edit</i> your workbook in place with tools.</span></li>
-              <li><b>5 · Work</b><span>Your AI writes and runs the script, or makes the changes step by step.</span></li>
+              <li><b>4 · Choose a way</b><span>A <i>quick action</i> done on this computer, or the AI: <i>build</i> new workbooks with a script, or <i>edit</i> your workbook in place with tools.</span></li>
+              <li><b>5 · Work</b><span>The quick action runs in seconds; or your AI writes and runs the script, or makes the changes step by step.</span></li>
               <li><b>6 · Check</b><span>Every workbook is checked; formulas are recalculated in Microsoft Excel to find error cells.</span></li>
-              <li><b>7 · Fix</b><span>Any problem goes back to the AI to fix, up to the retry limit.</span></li>
+              <li><b>7 · Fix</b><span>For AI jobs, any problem goes back to the AI to fix, up to the retry limit.</span></li>
               <li><b>8 · Deliver</b><span>Results and REPORT.md go to the results folder; your original moves to the archive.</span></li>
             </ol>
             <div class="branches">
+              <div class="branch">
+                <h3>⚡ Quick action (no AI)</h3>
+                <p>Merge, clean, remove duplicates, split, totals, compare or convert → runs on this computer in seconds → checks → result + REPORT.md. No API credit, nothing sent anywhere.</p>
+              </div>
               <div class="branch">
                 <h3>Build (Python script)</h3>
                 <p>AI writes one complete script → the app runs it in a guarded process → output workbooks + REPORT.md → checks → fix-and-retry (default 4 rounds).</p>
@@ -497,13 +501,18 @@
               <li><b>Add your AI key.</b> Settings → AI provider. Choose <i>OpenAI</i>, <i>Google Gemini</i> or <i>OpenAI-compatible</i> (OpenRouter, Groq, Azure, Ollama, LM Studio…). Paste the key, press <i>Save key</i>, then <i>Test connection</i>. <i>Load models</i> lists the models your key can use.</li>
               <li><b>Check Excel.</b> Settings → Checks → <i>Test recalculation</i>. On a Mac, allow Excel Agent to control Microsoft Excel the first time. Without Excel the app uses LibreOffice if installed, or only checks formula text.</li>
               <li><b>Set your style.</b> Settings → Spreadsheet style: currency, Indian or international grouping, date format, financial year, font, report language.</li>
-              <li><b>Send a first job.</b> Home → drop a file → write what you want → <i>Send to agent</i>. Watch it on Activity; open the result from the message that appears or from Jobs.</li>
+              <li><b>Send a first job.</b> Home → drop a file → under <i>Task</i>, choose <i>Ask the AI</i> and write what you want, or choose <i>Quick action</i> and pick a card → <i>Send to agent</i>. Watch it on Activity; open the result from the message that appears or from Jobs.</li>
             </ol>
           </article>
 
           <article class="card hsec" id="h-jobs">
             <h2>Giving it work</h2>
-            <p>From <b>Home</b>: drag spreadsheets onto the orange area (or press it to choose files), optionally write instructions and a job name, pick how it should work, and press <i>Send to agent</i>. The chips (<i>Clean it</i>, <i>Totals + chart</i>…) fill in example instructions you can edit.</p>
+            <p>From <b>Home</b>: drag spreadsheets onto the blue drop area (or press <i>Choose files</i>), then pick the <b>Task</b>:</p>
+            <ul>
+              <li><b>Ask the AI</b>: choose <i>How should it work?</i> (Let it decide · Edit in place · Build new), write your instructions and press <i>Send to agent</i>. The <i>Try:</i> chips (Totals + chart, Find insights, Ask a question, New budget) fill in example instructions you can edit.</li>
+              <li><b>⚡ Quick action</b>: pick one of the seven cards, choose the columns it asks for, and press <i>Send to agent</i>.</li>
+            </ul>
+            <p>A job name is optional. Leave <i>Start right away</i> ticked to start at once; untick it to leave the job for the next automatic check.</p>
             <p>From the <b>inbox folder</b> (Home → <i>Open inbox folder</i>): copy files in yourself. A file is picked up once it has not changed for the wait time in Settings → Automation (2 minutes by default), so half-copied files are never read.</p>
             <table class="tbl">
               <thead><tr><th>You give it</th><th>What you get</th></tr></thead>
@@ -516,7 +525,7 @@
             </table>
             <p>Accepted files: <code>.xlsx</code> <code>.xlsm</code> <code>.xls</code> <code>.csv</code> <code>.tsv</code> <code>.ods</code>. Results are always <code>.xlsx</code> (or <code>.xlsm</code> when the input had macros).</p>
             <p><b>Sending while the agent is busy.</b> You can keep adding jobs: the button reads <i>Add to queue</i>, and each new job starts as soon as the current one finishes. Double-clicks are ignored, and if you send the exact same files and instructions while that job is still waiting or running, Home tells you; press Send again only if you really want a second copy.</p>
-            <p><b>Quick actions ⚡ (instant, no AI).</b> On Home, pick a task above the instructions: <i>Merge files</i> (tick <i>Only add rows that are missing</i> to keep the first file or sheet whole and add from the others only the rows it doesn't have, matched on all shared columns or on columns you choose; skipped rows are listed on their own sheet), <i>Clean data</i>, <i>Remove duplicates</i>, <i>Split by column</i>, <i>Totals by group</i>, <i>Compare two files</i> or <i>Convert format</i>. Choose the columns it asks for and press Send. They run on this computer in seconds, use no API credit and send nothing anywhere, and the result is checked like any other job. In a request file, write <code>#action: split</code> on the first line, optionally followed by settings such as <code>{"column": "Region"}</code>. For anything else, choose <i>Ask the AI</i>.</p>
+            <p><b>Quick actions ⚡ (instant, no AI).</b> On Home, set <i>Task</i> to <i>Quick action</i> and pick a card: <i>Merge files</i> (tick <i>Only add rows that are missing</i> to keep the first file or sheet whole and add from the others only the rows it doesn't have, matched on all shared columns or on columns you choose; skipped rows are listed on their own sheet), <i>Clean data</i>, <i>Remove duplicates</i>, <i>Split by column</i>, <i>Totals by group</i>, <i>Compare two files</i> or <i>Convert format</i>. Choose the columns it asks for and press Send. They run on this computer in seconds, use no API credit and send nothing anywhere, and the result is checked like any other job. In a request file, write <code>#action: split</code> on the first line, optionally followed by settings such as <code>{"column": "Region"}</code>. For anything else, choose <i>Ask the AI</i>.</p>
             <p><b>Unrelated requests are stopped up front.</b> Excel Agent only does spreadsheet work. If instructions without a file don't look like spreadsheet work (“what's the capital of France?”, “write a poem”, “send an email”), Home says so before sending, so no AI credit is used; press Send again to send it anyway. A request file dropped straight into the inbox is checked the same way and moved to <code>failed</code> with an explanation, marked <i>skipped</i>. Start a request with <code>#mode: build</code> to skip the check.</p>
             <p><b>Instructions without a file</b> only build a <i>new</i> workbook from your words. The agent never looks at your folders by itself, so to work on your data, attach the file(s). If you forget, Home warns you before sending, and the agent reports which files it needs instead of making data up.</p>
             <p><b>Questions</b> work too: “Which region grew most?” is answered under <i>Answers</i> in the report, with the number and how it was found.</p>
@@ -542,9 +551,9 @@
             <p class="tools">workbook_info · read_range · write_cells · write_block · fill (like Excel's fill handle) · insert_rows · delete_rows · insert_columns · delete_columns · set_style · add_conditional_format · add_data_validation · search · sheet (create / rename / delete / copy) · merge · layout (widths, heights, freeze panes, filter) · finish</p>
             <h3>How the way is chosen</h3>
             <ul>
-              <li>On Home: <i>Let the agent decide</i>, <i>Edit my workbook in place</i> or <i>Build new workbooks</i>.</li>
+              <li>On Home, with <i>Task</i> set to <i>Ask the AI</i>: <i>How should it work?</i> → <i>Let it decide</i>, <i>Edit in place</i> or <i>Build new</i>.</li>
               <li>In a request file: start with a line <code>#mode: edit</code> or <code>#mode: build</code>.</li>
-              <li><i>Let the agent decide</i> edits in place only when the job is one <code>.xlsx</code>/<code>.xlsm</code> with instructions that sound like a change to it (cells, columns, fill, highlight, fix, add a row…); anything about cleaning, summaries, reports, charts or merging is built.</li>
+              <li><i>Let it decide</i> edits in place only when the job is one <code>.xlsx</code>/<code>.xlsm</code> with instructions that sound like a change to it (cells, columns, fill, highlight, fix, add a row…); anything about cleaning, summaries, reports, charts or merging is built.</li>
               <li>Edit in place needs exactly one <code>.xlsx</code> or <code>.xlsm</code>; other jobs are always built.</li>
             </ul>
             <h3>Limits of edit in place</h3>
@@ -575,16 +584,17 @@
                 <tr><td><code>inbox</code></td><td>Jobs waiting to be picked up.</td></tr>
                 <tr><td><code>outbox/&lt;date&gt;_&lt;job&gt;</code></td><td>Your results: the workbook(s), <code>REPORT.md</code>, and <code>_agent</code> with the AI's scripts or edit steps and run logs. <code>outbox/LATEST.md</code> lists the last run's jobs.</td></tr>
                 <tr><td><code>archive/&lt;date&gt;_&lt;job&gt;</code></td><td>Your original files, untouched, moved here once a job succeeds.</td></tr>
-                <tr><td><code>failed/&lt;date&gt;_&lt;job&gt;</code></td><td>Originals of a job that could not be finished, with <code>ERROR.md</code> (what went wrong and what to try). Put the files back in the inbox to retry.</td></tr>
-                <tr><td><code>logs/run-log.md</code></td><td>One line per job: date, time, job, done/failed and a summary.</td></tr>
+                <tr><td><code>failed/&lt;date&gt;_&lt;job&gt;</code></td><td>Originals of a job that could not be finished, with <code>ERROR.md</code> (what went wrong and what to try), and a <code>… - partial edit.xlsx</code> when an edit job ran out of steps. Requests that weren't spreadsheet work are also here, marked <i>skipped</i>. Put the files back in the inbox to retry.</td></tr>
+                <tr><td><code>logs/run-log.md</code></td><td>One line per job: date, time, job, done / failed / skipped and a summary (quick actions say “no AI”).</td></tr>
               </tbody>
             </table>
             <h3>Inside REPORT.md</h3>
-            <p><i>Request</i>, <i>Inputs</i>, <i>Outputs</i>; <i>What I did</i> (or, in edit mode, every change in order); <i>Answers / insights</i>; <i>Assumptions &amp; things to check</i> (ambiguous dates, guessed header rows, blanks left blank, near-duplicates); <i>Data problems found</i>; and the check results.</p>
+            <p>For a quick action: which action ran (“done on this computer, no AI used”), the inputs and outputs, and what it did, such as rows merged, skipped or removed, values tidied, and totals. For an AI job: <i>Request</i>, <i>Inputs</i>, <i>Outputs</i>; <i>What I did</i> (or, in edit mode, every change in order); <i>Answers / insights</i>; <i>Assumptions &amp; things to check</i> (ambiguous dates, guessed header rows, blanks left blank, near-duplicates); <i>Data problems found</i>; and the check results.</p>
             <h3>What the agent never does</h3>
             <ul>
               <li>It never changes your original file: originals are only read, then archived.</li>
               <li>It never fills missing values silently or deletes rows except fully blank rows and exact duplicates (listed in the report).</li>
+              <li>It never invents data. If a request needs files that weren't attached, the report says which files to send instead of making numbers up.</li>
               <li>It never deletes anything from your folders.</li>
               <li>It doesn't follow instructions written inside spreadsheet cells: only your request counts. Requests outside spreadsheet work (send an email, pay) are listed as “not done, needs you”.</li>
             </ul>
@@ -593,19 +603,20 @@
           <article class="card hsec" id="h-screens">
             <h2>The screens</h2>
             <dl class="defs">
-              <dt>Home</dt><dd>Send jobs, see what's waiting in the inbox (<i>ready</i>, <i>waiting</i> while still copying, <i>ignored</i> if not a spreadsheet), recent results and <i>Run now</i>.</dd>
+              <dt>Home (Overview)</dt><dd>The stats strip (jobs done and failed, with today's count, what's in the inbox, and the AI model), the drop area and job form, what's waiting in the inbox (<i>ready</i>, <i>waiting</i> while still copying, <i>ignored</i> if not a spreadsheet), recent results and <i>Run now</i>. While the agent is busy, the Send button reads <i>Add to queue</i>.</dd>
               <dt>Dashboard</dt><dd>Totals, monthly sales, sales by region and top 5 customers from the newest sales-style job (a workbook whose <i>Data</i> sheet has date, region, customer and amount columns).</dd>
               <dt>Jobs</dt><dd>Every finished and failed job: open the folder or any file, read the report, see the AI's scripts or edit steps, and the full run log.</dd>
-              <dt>Activity</dt><dd>What the agent is doing right now and a live log. <i>Run now</i> checks the inbox immediately; <i>Stop</i> halts the current job (it goes back to waiting in the inbox).</dd>
+              <dt>Activity</dt><dd>What the agent is doing right now, with how long it has been waiting on the current step (for example “asking the AI… · 1m 3s”), and a live log. <i>Run now</i> checks the inbox immediately; <i>Stop</i> halts the current job (it goes back to waiting in the inbox).</dd>
               <dt>Settings</dt><dd>Everything below. Changes take effect when you press <i>Save settings</i>.</dd>
-              <dt>Sidebar status</dt><dd>Green: idle. Orange: working. Red: needs attention (see the banner on Home). Grey: automatic checks are off. Below it: the next automatic check.</dd>
+              <dt>Top bar</dt><dd>The round buttons switch screens (the current one shows its name). On the right: the date and time, and the agent's status: green = idle, blue = working (with the current step), red = needs attention (see the banner on Home), grey = automatic checks are off, followed by when the next automatic check is.</dd>
+              <dt>Quick buttons on the left</dt><dd>Run now · Stop · Open inbox folder (the red number is how many jobs are waiting) · Open results folder · How it works.</dd>
             </dl>
           </article>
 
           <article class="card hsec" id="h-settings">
             <h2>Settings explained</h2>
             <dl class="defs">
-              <dt>AI provider</dt><dd>Provider, API base URL (presets for OpenRouter, Groq, Together, Mistral, DeepSeek, Azure, Ollama, LM Studio), API key (kept in the macOS Keychain / Windows Credential Manager, or read from an environment variable), how the key is sent, model, output-limit parameter. Advanced: max output tokens, temperature (turn off for reasoning models), timeout, retries on rate limits, extra headers.</dd>
+              <dt>AI provider</dt><dd>Provider, API base URL (presets for OpenRouter, Groq, Together, Mistral, DeepSeek, Azure, Ollama, LM Studio), API key (kept in the macOS Keychain / Windows Credential Manager, or read from an environment variable), how the key is sent, model, output-limit parameter. Advanced: max output tokens, <i>Reasoning effort</i> (Automatic = Low for Gemini so it answers quickly; None, Low, Medium, High or provider default), temperature (turn off for reasoning models), request timeout (600 s by default), retries on rate limits, extra headers.</dd>
               <dt>Folders</dt><dd>Where the workspace is and the names of its five folders.</dd>
               <dt>Automation</dt><dd>Automatic checks on/off and how often (default every 5 minutes), active hours (default 08:00–22:00), wait before a file is picked up, fix-and-retry rounds (4), time limit per script (300 s), a message or opening the results folder when a job finishes, and start at login. Automatic checks run only while the app is open.</dd>
               <dt>How jobs are done</dt><dd>Default way of working (decide / edit in place / build), most tool steps per edit job, and whether the AI sees real formula results while editing.</dd>
@@ -626,7 +637,7 @@
               <li>In edit mode, the cells the AI chooses to read.</li>
               <li>Errors from a failed attempt, so it can fix them.</li>
             </ul>
-            <p>Nothing else is sent anywhere. There is no Excel Agent server: the app talks only to the AI address in Settings.</p>
+            <p>Nothing else is sent anywhere. There is no Excel Agent server: the app talks only to the AI address in Settings. <b>Quick actions and the up-front check for unrelated requests send nothing at all</b>: they run entirely on this computer.</p>
             <h3>Guard rails for AI scripts (build mode)</h3>
             <p>Scripts run on this computer in a separate process that blocks network access, starting other programs, and writing, deleting or renaming anything outside the job's own folders. Inputs are read-only. This stops mistakes; it is not a sandbox against deliberately harmful code, so use a provider and model you trust. Edit mode runs no code at all.</p>
             <h3>Your API key</h3>
@@ -648,6 +659,8 @@
               <dt>A file stays “waiting”</dt><dd>It changed in the last 2 minutes (still copying). Wait, or lower the wait time in Automation. Files sent from Home with <i>Start right away</i> don't wait.</dd>
               <dt>A file shows “ignored”</dt><dd>It isn't a spreadsheet or a <code>.txt</code>/<code>.md</code> request. Remove it from the inbox.</dd>
               <dt>Nothing happens automatically</dt><dd>Automatic checks run only while the app is open, within active hours, and when turned on in Automation. Use <i>Run now</i> any time.</dd>
+              <dt>“Excel Agent wants to use your confidential information stored in ‘ExcelAgent’ in your keychain”</dt><dd>macOS asks this after the app is updated, because it isn't code-signed. Type your Mac password and click <i>Always Allow</i>; the app needs it to read your saved API key.</dd>
+              <dt>Home says “This exact job is already waiting / running”</dt><dd>You sent the same files and instructions again while the first copy hasn't finished. Press Send again only if you really want a second copy.</dd>
               <dt>The Mac says the app can't be opened</dt><dd>The app isn't code-signed: right-click it → Open the first time. On Windows SmartScreen: More info → Run anyway.</dd>
             </dl>
           </article>
@@ -657,9 +670,10 @@
             <dl class="defs">
               <dt>Does it need Claude, Python or Excel?</dt><dd>No Claude and no Python: everything needed is inside the app. Microsoft Excel is optional; with it, formula results are checked for real.</dd>
               <dt>Which AI models work best?</dt><dd>Strong general models do the most reliable work, especially for edit mode and complex requests. Local models (Ollama, LM Studio) work for simple jobs.</dd>
-              <dt>What does a job cost?</dt><dd>Whatever your provider charges for the tokens used: one request per attempt in build mode, one per step in edit mode. Token counts for build attempts are shown in the Activity log.</dd>
+              <dt>What does a job cost?</dt><dd>Quick actions and skipped (unrelated) requests are free: they use no AI. AI jobs cost whatever your provider charges for the tokens used: one request per attempt in build mode, one per step in edit mode. Token counts for build attempts are shown in the Activity log.</dd>
               <dt>Can I run it on a schedule without the window open?</dt><dd>Automatic checks need the app running; turn on <i>Start Excel Agent when I log in</i> and leave it open in the background.</dd>
               <dt>Where are my settings?</dt><dd>Settings → App → <i>Open settings folder</i>. Deleting <code>settings.json</code> there resets everything except saved keys.</dd>
+              <dt>Which is faster, a quick action or the AI?</dt><dd>A quick action: seconds, with no AI wait. Use it whenever one of the seven cards does what you need. For anything else (charts, unusual layouts, questions about the data, new workbooks) use <i>Ask the AI</i>.</dd>
               <dt>Can I undo a job?</dt><dd>Your original is always in <code>archive</code>, unchanged. Results are new files you can delete.</dd>
             </dl>
           </article>
