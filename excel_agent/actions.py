@@ -34,8 +34,10 @@ class ActionError(Exception):
 
 CATALOGUE = [
     {"id": "merge", "label": "Merge files", "min_files": 1,
-     "help": "Stack several files (or all sheets of one file) into one Data sheet with a Source file column.",
+     "help": "Stack several files (or all sheets of one file) into one Data sheet with a Source file column. Tick “Only add rows that are missing” to keep the first file (or sheet) whole and add from the others just the rows it doesn't already have.",
      "params": [{"id": "all_sheets", "label": "Use every sheet, not just the first", "type": "bool", "default": False},
+                {"id": "skip_existing", "label": "Only add rows that are missing (skip rows already in an earlier file or sheet)", "type": "bool", "default": False},
+                {"id": "match_on", "label": "With that ticked, a row is “already there” when these match (none ticked = all shared columns)", "type": "columns", "default": []},
                 {"id": "columns", "label": "Columns to keep", "type": "choice", "default": "all",
                  "choices": [["all", "All columns from every file"], ["common", "Only columns every file has"]]}]},
     {"id": "clean", "label": "Clean data", "min_files": 1,
@@ -351,6 +353,34 @@ def _stem(paths):
     return Path(paths[0]).stem if len(paths) == 1 else "combined"
 
 
+def _match_value(v):
+    """Comparable form of a cell: trims and ignores case for text, treats 1000 and "1,000"
+    as the same number, and compares dates by day."""
+    v = to_cell(v)
+    if v is None:
+        return ""
+    if isinstance(v, (dt.datetime, dt.date)):
+        return "d:" + v.strftime("%Y-%m-%d")
+    if isinstance(v, bool):
+        return "b:" + str(v)
+    if isinstance(v, (int, float)):
+        return "n:" + repr(round(float(v), 9))
+    t = re.sub(r"\s+", " ", str(v)).strip()
+    if NUM_RE.match(t):
+        n = _to_number(t)
+        if n is not None:
+            return "n:" + repr(round(float(n), 9))
+    if re.match(r"^\d{4}-\d{1,2}-\d{1,2}([ T]\d|$)", t):
+        d = pd.to_datetime(t, errors="coerce")
+        if not pd.isna(d):
+            return "d:" + d.strftime("%Y-%m-%d")
+    return "s:" + t.lower()
+
+
+def _row_keys(df: pd.DataFrame, cols: list) -> list:
+    return ["\x1f".join(_match_value(v) for v in row) for row in df[cols].itertuples(index=False)]
+
+
 def merge(paths, params, out: Path, prefs, job):
     w, frames, report_rows = Writer(prefs), [], []
     norm = lambda c: re.sub(r"\s+", " ", str(c)).strip().lower()  # noqa: E731
@@ -376,6 +406,36 @@ def merge(paths, params, out: Path, prefs, job):
     frames = [f.rename(columns={c: canon[norm(c)] for c in f.columns}) for f in frames]
     sets = [set(f.columns) for f in frames]
     common = set.intersection(*sets)
+    skipped_frames, skip_lines, match_desc = [], [], ""
+    if params.get("skip_existing") and len(frames) > 1:
+        src = {"Source file", "Source sheet"}
+        wanted = [canon.get(norm(c), c) for c in (params.get("match_on") or [])]
+        missing = [c for c in wanted if not all(c in f.columns for f in frames)]
+        if missing:
+            raise ActionError(f"Can't match on {', '.join(missing)}: not every file has that column.")
+        kept = [frames[0]]
+        base_cols = [c for c in frames[0].columns if c not in src]
+        for f in frames[1:]:
+            cols = wanted or [c for c in base_cols if c in f.columns]
+            if not cols:
+                raise ActionError("These files share no columns to compare; pick “Rows match when…” columns or merge without skipping.")
+            existing = set()
+            for k in kept:
+                if all(c in k.columns for c in cols):
+                    existing.update(_row_keys(k, cols))
+            keys = _row_keys(f, cols)
+            new_mask = []
+            for key in keys:  # also skips a row repeated inside this file
+                is_new = key not in existing
+                new_mask.append(is_new)
+                existing.add(key)
+            new_mask = pd.Series(new_mask, index=f.index)
+            kept.append(f[new_mask])
+            skipped_frames.append(f[~new_mask])
+            label = f["Source file"].iloc[0] + (f" / {f['Source sheet'].iloc[0]}" if "Source sheet" in f.columns else "")
+            skip_lines.append(f"- {label}: {int(new_mask.sum()):,} new row(s) added, {int((~new_mask).sum()):,} already there (skipped)")
+        frames = kept
+        match_desc = ("rows match when " + ", ".join(wanted) + " are the same") if wanted else "rows match when every shared column is the same"
     data = pd.concat(frames, ignore_index=True, sort=False)
     order = [c for c in canon.values() if c in data.columns]
     if params.get("columns") == "common":
@@ -383,6 +443,10 @@ def merge(paths, params, out: Path, prefs, job):
     data = data[order]
     wb = new_book()
     w.sheet(wb, "Data", data)
+    if params.get("skip_existing") and skipped_frames:
+        sk = pd.concat(skipped_frames, ignore_index=True, sort=False) if any(len(x) for x in skipped_frames) else pd.DataFrame()
+        sk = sk[[c for c in order if c in sk.columns]] if len(sk) else pd.DataFrame({"Skipped rows": ["None: every row was new"]})
+        w.sheet(wb, "Skipped (already there)", sk)
     out_file = out / f"{_stem(paths)} - merged.xlsx"
     w.save(wb, out_file)
     odd = sorted({c for s in sets for c in s} - common)
@@ -390,10 +454,22 @@ def merge(paths, params, out: Path, prefs, job):
     rep = [f"**Inputs:** {len(paths)} file(s), {len(report_rows)} sheet(s), {sum(r[2] for r in report_rows):,} rows",
            f"**Output:** `{out_file.name}`: one `Data` sheet with {len(data):,} rows and a `Source file` column",
            "", "## What I did", *lines]
+    if params.get("skip_existing") and len(report_rows) > 1:
+        first = report_rows[0][0] + (f" / {report_rows[0][1]}" if params.get("all_sheets") else "")
+        rep += ["", "## Only rows that were missing were added",
+                f"- {first} was kept in full ({report_rows[0][2]:,} rows); {match_desc} (text ignores case and extra spaces, 1000 = 1,000).",
+                *skip_lines,
+                "- The skipped rows are listed on the `Skipped (already there)` sheet so you can check them."]
     rep += (["", "## Columns that did not line up",
              "These are not in every file; " + ("they were left out." if params.get("columns") == "common" else "rows from files without them are blank there."),
              *[f"- {c}" for c in odd]] if odd else ["", "All files had the same columns."])
-    return {"files": [out_file], "report": rep, "summary": f"Merged {len(report_rows)} sheet(s) into {len(data):,} rows"}
+    if params.get("skip_existing") and len(report_rows) > 1:
+        added = len(data) - report_rows[0][2]
+        first = report_rows[0][0] + (f" / {report_rows[0][1]}" if params.get("all_sheets") else "")
+        summary = f"Added {added:,} missing row(s) to {first}; {sum(len(x) for x in skipped_frames):,} already there"
+    else:
+        summary = f"Merged {len(report_rows)} sheet(s) into {len(data):,} rows"
+    return {"files": [out_file], "report": rep, "summary": summary}
 
 
 def clean(paths, params, out: Path, prefs, job):

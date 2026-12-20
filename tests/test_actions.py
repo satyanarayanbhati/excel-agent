@@ -62,6 +62,27 @@ def test_each_action():
                 pass
 
 
+def test_merge_only_adds_missing_rows():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        a = t / "sheet1.xlsx"
+        pd.DataFrame({"Invoice": ["A", "B", "C"], "Customer": ["Ravi", "Meena", "Kumar"], "Amount": [500, 700, 1000]}).to_excel(a, index=False)
+        b = t / "sheet2.csv"
+        pd.DataFrame({"invoice": ["B", "C ", "D", "D"], "Customer": ["Meena", "kumar", "Anu", "Anu"], "Amount": ["700", "1,000", "900", "900"]}).to_csv(b, index=False)
+        r = actions.run("merge", {"skip_existing": True}, [str(a), str(b)], t / "m1", PREFS, "m1")
+        d = pd.read_excel(r["files"][0], sheet_name=None)
+        assert list(d["Data"]["Invoice"]) == ["A", "B", "C", "D"], d["Data"]
+        assert len(d["Skipped (already there)"]) == 3
+        r = actions.run("merge", {"skip_existing": True, "match_on": ["Invoice"]}, [str(b), str(a)], t / "m2", PREFS, "m2")
+        data = pd.read_excel(r["files"][0], sheet_name="Data")
+        assert list(data["invoice"].str.strip()) == ["B", "C", "D", "D", "A"]
+        try:
+            actions.run("merge", {"skip_existing": True, "match_on": ["Nope"]}, [str(a), str(b)], t / "m3", PREFS, "m3")
+            raise AssertionError("should fail")
+        except actions.ActionError:
+            pass
+
+
 def test_quick_job_runs_without_ai():
     calls = []
     llm.chat = lambda *a, **k: calls.append(1)
