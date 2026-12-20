@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import checker, config, editor, inbox, intent, llm, profiler, prompts
+from . import actions, checker, config, editor, inbox, intent, llm, profiler, prompts
 
 LOG_RE = re.compile(r"^- (\S+) (\S+) \| (.+?) \| (.+?) \| (.*)$")
 CODE_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S)
@@ -196,6 +196,12 @@ class Engine:
                 request += Path(rf).read_text(encoding="utf-8", errors="replace").strip() + "\n"
             except OSError as e:
                 self.log(f"Could not read {rf}: {e}", "warn")
+        try:
+            quick = actions.parse_request(request)
+        except actions.ActionError as e:
+            return self._finish_failed(job, today, str(e), None, s)
+        if quick:
+            return self.process_action(job, quick[0], quick[1], s, today, name)
         if job["kind"] == "request-only":
             verdict = intent.check(request)
             if not verdict["ok"]:
@@ -272,6 +278,43 @@ class Engine:
                 messages.append({"role": "user", "content": prompts.fix_prompt(problems)})
             # out of attempts
             return self._finish_failed(job, today, last_problems, agent_dir, s)
+        finally:
+            shutil.rmtree(tmp_root, ignore_errors=True)
+
+    def process_action(self, job: dict, action: str, params: dict, s: dict, today: str, name: str) -> dict:
+        """A quick action: done on this computer in seconds, no AI call."""
+        label = actions.BY_ID[action]["label"]
+        self._set(step=f"quick action: {label}")
+        self.log(f"  quick action: {label} (on this computer, no AI)")
+        out_final = inbox.unique_path(self.settings.folder("outbox") / f"{today}_{name}")
+        tmp_root = Path(tempfile.mkdtemp(prefix="excel-agent-action-"))
+        try:
+            stage = tmp_root / "out"
+            t0 = time.time()
+            try:
+                res = actions.run(action, params, job["sheets"], stage, s["preferences"], job["name"])
+            except actions.ActionError as e:
+                return self._finish_failed(job, today, str(e), None, s)
+            except Exception as e:  # noqa: BLE001
+                return self._finish_failed(job, today, f"{label} could not read or write the files: {type(e).__name__}: {e}", None, s)
+            checks = []
+            for f in res["files"]:
+                if f.suffix.lower() in (".xlsx", ".xlsm"):
+                    c = checker.check(f, s["checks"]["recalc_engine"], s["checks"]["libreoffice_path"])
+                    checks.append(c)
+                    if not c["ok"]:
+                        probs = c["problems"] + (c["recalc"].get("formula_errors") or [])
+                        return self._finish_failed(job, today, f"{label}: the result had formula problems:\n" + "\n".join(probs[:20]), None, s)
+            agent_dir = tmp_root / "_agent"
+            agent_dir.mkdir()
+            (agent_dir / "action.json").write_text(json.dumps({"action": action, "params": params}, indent=2), encoding="utf-8")
+            summary = f"{res['summary']} ({time.time() - t0:.1f} s, no AI)"
+            self._finish_ok(job, stage, out_final, agent_dir, today, summary, s, [])
+            self.log(f"✔ {job['name']}: {summary}", "ok")
+            self.event("done", f"{job['name']} is done: {summary}", str(out_final))
+            if s["automation"]["open_outbox_when_done"]:
+                open_path(out_final)
+            return {"name": job["name"], "status": "done", "folder": str(out_final), "summary": summary}
         finally:
             shutil.rmtree(tmp_root, ignore_errors=True)
 
@@ -492,7 +535,7 @@ class Engine:
 
     def _finish_failed(self, job, today, problems, agent_dir: Path, s) -> dict:
         dest = self._move_inputs(job, self.settings.folder("failed"), today)
-        if s["privacy"]["keep_scripts"]:
+        if s["privacy"]["keep_scripts"] and agent_dir:
             shutil.copytree(agent_dir, dest / "_agent", dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("script_*.json", "script_*.out", "script_*.err"))
         (dest / "ERROR.md").write_text(

@@ -3,7 +3,7 @@ import sys
 from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 
 app_name = "Excel Agent"
-version = "1.3.2"
+version = "1.4.0"
 
 datas = [
     ("ui/index.html", "ui"), ("ui/app.css", "ui"), ("ui/app.js", "ui"),

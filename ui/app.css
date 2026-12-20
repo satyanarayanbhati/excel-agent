@@ -338,3 +338,20 @@ fieldset.card > legend + * { clear: both; }
 }
 
 #composeMsg.warn { color: var(--warn); font-weight: 500; }
+
+/* quick actions */
+.qa { margin: 12px 0 4px; }
+.qa-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.qa-h span { font-weight: 500; font-size: 13px; color: var(--muted); }
+.qa-h small { color: var(--muted); font-size: 12px; }
+.qa-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.qa-chips button { font: 400 13px/1 var(--font); border: 1px solid transparent; background: var(--chip); color: var(--ink); border-radius: 999px; padding: 9px 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.qa-chips button:hover { color: var(--accent); }
+.qa-chips button[aria-checked=true] { background: var(--accent); color: #fff; }
+.qa-chips button.ai[aria-checked=true] { background: var(--ink); color: var(--bg); }
+.qa-chips button .bolt { font-size: 11px; opacity: .8; }
+.qa-help { margin: 10px 0 4px; padding: 10px 14px; border-radius: 14px; background: var(--soft); font-size: 14px; }
+.qa-params label.check { margin: 8px 0; }
+.qa-params .cols { display: flex; flex-wrap: wrap; gap: 6px; }
+.qa-params .cols label { display: inline-flex; gap: 6px; align-items: center; margin: 0; background: var(--chip); border-radius: 999px; padding: 6px 11px; font-weight: 400; color: var(--ink); cursor: pointer; }
+.qa-params .cols input { accent-color: var(--accent); }

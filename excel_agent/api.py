@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import __version__, autostart, config, dashboard, engine as eng, inbox, intent, llm, recalc
+from . import __version__, actions, autostart, config, dashboard, engine as eng, inbox, intent, llm, recalc
 
 
 def safe(fn):
@@ -154,6 +154,50 @@ class Api:
         if key:
             ai["_key"] = key.strip()
         return {"models": llm.list_models(ai)}
+
+    @safe
+    def quick_actions(self):
+        return {"actions": actions.CATALOGUE}
+
+    @safe
+    def inspect_columns(self, files: list):
+        """Column names of staged files (paths or base64), for the quick-action pickers."""
+        import base64
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="ea-inspect-"))
+        try:
+            paths = []
+            for f in files:
+                if f.get("path"):
+                    paths.append(Path(f["path"]))
+                elif f.get("b64"):
+                    p = tmp / inbox.safe_name(f.get("name") or "file.xlsx")
+                    p.write_bytes(base64.b64decode(f["b64"]))
+                    paths.append(p)
+            return actions.columns_of(paths)
+        finally:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    @safe
+    def add_quick_job(self, action: str, params: dict, files: list, job_name: str = "", run_now: bool = True):
+        if action not in actions.BY_ID:
+            raise ValueError("Unknown quick action.")
+        a = actions.BY_ID[action]
+        if len(files) < a.get("min_files", 1):
+            raise ValueError(f"{a['label']} needs at least {a.get('min_files', 1)} file(s).")
+        if a.get("max_files") and len(files) > a["max_files"]:
+            raise ValueError(f"{a['label']} works on {a['max_files']} file(s) at a time.")
+        for p in a["params"]:
+            if p.get("required") and not params.get(p["id"]):
+                raise ValueError(f"Choose “{p['label']}”.")
+        text = f"#action: {action}\n{json.dumps(params, ensure_ascii=False)}"
+        name = job_name or (Path(files[0].get("name") or files[0]["path"]).stem + f" - {a['label'].lower()}")
+        res = inbox.add_job(self._s.folder("inbox"), files, text, name if len(files) > 1 or job_name else "")
+        self._e.log(f"Added quick action to inbox: {a['label']} on {res['name']}")
+        if run_now and not self._e.running:
+            self._e.run_now()
+        return res
 
     @safe
     def check_request(self, text: str):

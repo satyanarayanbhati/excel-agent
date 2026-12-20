@@ -11,6 +11,9 @@
   let staged = [];       // files waiting to be sent: {name, size, b64?|path?}
   let noFileOk = false;  // the user confirmed sending instructions without a file
   let notSheetOk = false; // the user chose "send anyway" for a request that isn't spreadsheet work
+  let QA = [];            // quick-action catalogue from the app
+  let qaSel = null;       // selected quick action id, or null for "Ask the AI"
+  let qaColumns = [];     // column names of the staged files
   let lastLog = 0, lastEvent = 0, polling = null, currentJob = null;
 
   // ---------- helpers ----------
@@ -276,6 +279,93 @@
     });
     renderStaged();
   }
+  // ---------- quick actions ----------
+  function renderQAChips() {
+    const box = $('#qaChips');
+    box.innerHTML = '';
+    const mk = (id, label, ai) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'radio'); b.className = ai ? 'ai' : '';
+      b.setAttribute('aria-checked', String(qaSel === id));
+      b.innerHTML = ai ? '' : '<span class="bolt">⚡</span>';
+      b.append(label);
+      b.onclick = () => { qaSel = id; renderQAChips(); renderQAPanel(); refreshColumns(); };
+      box.appendChild(b);
+    };
+    mk(null, 'Ask the AI', true);
+    QA.forEach((a) => mk(a.id, a.label, false));
+  }
+  function renderQAPanel() {
+    const a = QA.find((x) => x.id === qaSel);
+    $('#qaPanel').hidden = !a;
+    $('#aiPanel').hidden = !!a;
+    if (!a) return;
+    const n = staged.length;
+    const need = a.max_files === a.min_files ? `${a.min_files}` : a.max_files ? `${a.min_files}–${a.max_files}` : `${a.min_files} or more`;
+    $('#qaHelp').textContent = `${a.help} Needs ${need} file(s); you have ${n}.`;
+    const box = $('#qaParams');
+    const prev = qaParams();
+    box.innerHTML = '';
+    a.params.forEach((p) => {
+      const id = `qa_${p.id}`;
+      if (p.type === 'bool') {
+        const l = document.createElement('label'); l.className = 'check';
+        const i = document.createElement('input'); i.type = 'checkbox'; i.id = id;
+        i.checked = prev[p.id] !== undefined ? !!prev[p.id] : !!p.default;
+        l.append(i, ' ' + p.label); box.appendChild(l);
+        return;
+      }
+      const l = document.createElement('label'); l.htmlFor = id; l.textContent = p.label + (p.required ? '' : ' (optional)');
+      box.appendChild(l);
+      if (p.type === 'columns') {
+        const d = document.createElement('div'); d.className = 'cols'; d.id = id;
+        const chosen = prev[p.id] || p.default || [];
+        if (!qaColumns.length) { d.textContent = 'Add a file to choose columns.'; d.className = 'muted small'; }
+        qaColumns.forEach((c) => {
+          const cl = document.createElement('label');
+          const i = document.createElement('input'); i.type = 'checkbox'; i.value = c; i.checked = chosen.includes(c);
+          cl.append(i, ' ' + c); d.appendChild(cl);
+        });
+        box.appendChild(d);
+        return;
+      }
+      const sel = document.createElement('select'); sel.id = id;
+      const opts = p.type === 'choice' ? p.choices : [['', p.required ? (qaColumns.length ? 'Choose a column' : 'Add a file first') : '(none)'], ...qaColumns.map((c) => [c, c])];
+      opts.forEach(([v, t]) => sel.appendChild(new Option(t, v)));
+      sel.value = prev[p.id] !== undefined ? prev[p.id] : (p.default || '');
+      box.appendChild(sel);
+    });
+  }
+  function qaParams() {
+    const a = QA.find((x) => x.id === qaSel);
+    const out = {};
+    if (!a) return out;
+    a.params.forEach((p) => {
+      const el = $(`#qa_${p.id}`);
+      if (!el) return;
+      if (p.type === 'bool') out[p.id] = el.checked;
+      else if (p.type === 'columns') out[p.id] = $$('input:checked', el).map((i) => i.value);
+      else out[p.id] = el.value;
+    });
+    return out;
+  }
+  let colsReq = 0;
+  async function refreshColumns() {
+    if (!qaSel) return;
+    const ready = staged.filter((f) => f.path || f.b64);
+    if (!ready.length) { qaColumns = []; $('#qaCols').textContent = ''; renderQAPanel(); return; }
+    const mine = ++colsReq;
+    $('#qaCols').textContent = 'Reading columns…';
+    try {
+      const r = await call('inspect_columns', ready.map((f) => (f.path ? { path: f.path } : { name: f.name, b64: f.b64 })));
+      if (mine !== colsReq) return;
+      qaColumns = r.columns || [];
+      const bad = Object.entries(r.files || {}).filter(([, v]) => v.error).map(([k, v]) => `${k}: ${v.error}`);
+      $('#qaCols').textContent = bad.length ? `Could not read ${bad.join('; ')}` : '';
+    } catch (e) { qaColumns = []; $('#qaCols').textContent = e.message; }
+    renderQAPanel();
+  }
+
   function renderStaged() {
     const box = $('#staged'); box.innerHTML = '';
     staged.forEach((f, i) => {
@@ -286,6 +376,8 @@
       d.children[2].onclick = () => { staged.splice(i, 1); renderStaged(); };
       box.appendChild(d);
     });
+    clearTimeout(renderStaged.t);
+    renderStaged.t = setTimeout(() => { if (qaSel) { renderQAPanel(); refreshColumns(); } }, 150);
   }
   const MODE_HINTS = {
     auto: 'Small changes to one workbook are made in place; anything else builds new workbooks.',
@@ -302,6 +394,19 @@
     e.preventDefault();
     if (staged.some((f) => !f.path && !f.b64)) { $('#composeMsg').textContent = 'Still reading a file, try again in a moment.'; return; }
     const files = staged.map((f) => (f.path ? { path: f.path } : { name: f.name, b64: f.b64 }));
+    if (qaSel) {
+      const a = QA.find((x) => x.id === qaSel);
+      $('#send').disabled = true;
+      try {
+        const r = await call('add_quick_job', qaSel, qaParams(), files, $('#jobName').value.trim(), $('#runNow').checked);
+        $('#composeMsg').classList.remove('warn');
+        $('#composeMsg').textContent = `Started “${a.label}” on ${r.name}. Quick actions usually finish in a few seconds; the result opens from Jobs.`;
+        staged = []; renderStaged(); $('#jobName').value = ''; qaColumns = []; renderQAPanel();
+        poll();
+      } catch (err) { $('#composeMsg').classList.add('warn'); $('#composeMsg').textContent = err.message; }
+      $('#send').disabled = false;
+      return;
+    }
     const instr = $('#instr').value.trim();
     if (!files.length && !instr) { $('#composeMsg').textContent = 'Drop a file or write what you want built.'; return; }
     if (!files.length && !notSheetOk) {
@@ -576,6 +681,8 @@
     try { B = await call('bootstrap'); } catch (e) { document.body.textContent = 'Could not start: ' + e.message; return; }
     saved = clone(B.settings); S = clone(B.settings);
     fillStatic(); fillForm(); updateBanners(); showModel();
+    try { QA = (await call('quick_actions')).actions || []; } catch (e) { QA = []; }
+    renderQAChips(); renderQAPanel();
     loadRecent();
     poll(); polling = setInterval(poll, 1500);
   }
