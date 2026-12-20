@@ -1,6 +1,6 @@
 ; Inno Setup script: makes dist\Excel-Agent-Setup.exe from dist\ExcelAgent\
 #define AppName "Excel Agent"
-#define AppVersion "1.4.0"
+#define AppVersion "1.4.1"
 
 [Setup]
 AppId={{6E1C7A62-3F0B-4C61-9C55-4E5A0F6A1D21}

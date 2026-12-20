@@ -42,6 +42,8 @@ class Engine:
         self.last_error_fix = None
         self.next_run = time.time() + 10
         self._stop = threading.Event()
+        self._again = threading.Event()   # a job arrived while a run was going: do another pass
+        self.trusted: set = set()         # names of jobs the app wrote itself (ready at once)
         self._proc = None
         self._wake = threading.Event()
         self._quit = False
@@ -58,7 +60,9 @@ class Engine:
 
     def run_now(self) -> dict:
         if self.running:
-            return {"ok": False, "message": "A run is already in progress."}
+            self._again.set()
+            return {"ok": True, "queued": True,
+                    "message": "The agent is busy; your job starts as soon as the current one finishes."}
         threading.Thread(target=self.run_once, kwargs={"manual": True}, daemon=True).start()
         return {"ok": True}
 
@@ -137,41 +141,60 @@ class Engine:
         try:
             self.settings.ensure_workspace()
             ready_s = 3 if manual else int(s["automation"]["ready_seconds"])
-            found = inbox.scan(self.settings.folder("inbox"), ready_s)
-            if found["unrecognised"]:
-                self.log("Not a job (ignored): " + ", ".join(found["unrecognised"]), "warn")
-            if found["waiting"]:
-                self.log("Still copying, next time: " + ", ".join(j["name"] for j in found["waiting"]))
-            if not found["ready"]:
-                if manual:
-                    self.log("Inbox empty: nothing to do.")
-                return
-            self.last_error = ""
-            self.last_error_fix = None
-            self.log(f"Found {len(found['ready'])} job(s): " + ", ".join(j["name"] for j in found["ready"]))
-            for job in found["ready"]:
-                if self._stop.is_set():
-                    self.log("Stopped before the next job.", "warn")
+            seen = set()
+            for pass_no in range(50):  # keep going while jobs arrive during the run
+                self._again.clear()
+                found = inbox.scan(self.settings.folder("inbox"), ready_s, self.trusted)
+                found["ready"] = [j for j in found["ready"] if j["name"] not in seen]
+                if found["unrecognised"] and pass_no == 0:
+                    self.log("Not a job (ignored): " + ", ".join(found["unrecognised"]), "warn")
+                if found["waiting"] and pass_no == 0:
+                    self.log("Still copying, next time: " + ", ".join(j["name"] for j in found["waiting"]))
+                if not found["ready"]:
+                    if manual and pass_no == 0:
+                        self.log("Inbox empty: nothing to do.")
                     break
-                try:
-                    res = self.process(job, s)
-                except llm.LLMError as e:
-                    # A provider or key problem is not the job's fault: leave it in the inbox.
-                    self.last_error = str(e)
-                    self.last_error_fix = getattr(e, "fix", None)
-                    self.log(f"{job['name']}: AI provider error, job left in the inbox: {e}", "error")
-                    self.event("error", f"AI provider error: {e}")
+                if not self._run_jobs(found["ready"], s, done, failed, seen):
+                    break  # stopped, or the AI provider failed
+                if not self._again.is_set():
                     break
-                except Stop:
-                    self.log(f"{job['name']}: stopped; job left in the inbox.", "warn")
-                    break
-                (done if res["status"] == "done" else failed).append(res)
+                self.log("More jobs arrived during the run; continuing.")
             if done or failed:
                 self._write_latest(done, failed)
         finally:
             self.running = False
             self.current = None
             self.last_run = time.time()
+            # a job added in the moment between the last check and here still gets run
+            if self._again.is_set() and not self._stop.is_set() and not self._quit:
+                self._again.clear()
+                threading.Thread(target=self.run_once, kwargs={"manual": True}, daemon=True).start()
+
+    def _run_jobs(self, jobs, s, done, failed, seen) -> bool:
+        """Runs jobs in order. Returns False when the run should stop."""
+        self.last_error = ""
+        self.last_error_fix = None
+        self.log(f"Found {len(jobs)} job(s): " + ", ".join(j["name"] for j in jobs))
+        for job in jobs:
+            seen.add(job["name"])
+            self.trusted.discard(job["name"])
+            if self._stop.is_set():
+                self.log("Stopped before the next job.", "warn")
+                return False
+            try:
+                res = self.process(job, s)
+            except llm.LLMError as e:
+                # A provider or key problem is not the job's fault: leave it in the inbox.
+                self.last_error = str(e)
+                self.last_error_fix = getattr(e, "fix", None)
+                self.log(f"{job['name']}: AI provider error, job left in the inbox: {e}", "error")
+                self.event("error", f"AI provider error: {e}")
+                return False
+            except Stop:
+                self.log(f"{job['name']}: stopped; job left in the inbox.", "warn")
+                return False
+            (done if res["status"] == "done" else failed).append(res)
+        return True
 
     def _set(self, **kw):
         if self.current is None:

@@ -17,6 +17,7 @@ jobs:
       - run: python tests/test_edit_mode.py
       - run: python tests/test_intent.py
       - run: python tests/test_actions.py
+      - run: python tests/test_queue.py
 
   windows:
     needs: test
@@ -30,6 +31,7 @@ jobs:
       - run: python tests/test_edit_mode.py
       - run: python tests/test_intent.py
       - run: python tests/test_actions.py
+      - run: python tests/test_queue.py
       - name: Excel recalculation self-test (skips if Excel is absent)
         run: python -c "from excel_agent import recalc; print(recalc.self_test('auto'))"
       - run: pyinstaller --noconfirm --clean ExcelAgent.spec

@@ -42,7 +42,9 @@ def _ready(paths, ready_seconds: int) -> bool:
     return all(now - p.stat().st_mtime >= ready_seconds for p in paths)
 
 
-def scan(inbox: Path, ready_seconds: int = 120) -> dict:
+def scan(inbox: Path, ready_seconds: int = 120, trusted: set | None = None) -> dict:
+    """trusted: names of jobs the app wrote itself (complete files): ready without waiting."""
+    trusted = trusted or set()
     inbox.mkdir(parents=True, exist_ok=True)
     readme = inbox / "README.txt"
     if not readme.exists():
@@ -62,7 +64,7 @@ def scan(inbox: Path, ready_seconds: int = 120) -> dict:
             "other_files": [str(f) for f in files if f.suffix.lower() not in SHEETS | NOTES],
             "move": [str(folder)],
         }
-        (jobs if _ready(files, ready_seconds) else waiting).append(job)
+        (jobs if job["name"] in trusted or _ready(files, ready_seconds) else waiting).append(job)
 
     loose = [p for p in entries if p.is_file()]
     sheets = [p for p in loose if p.suffix.lower() in SHEETS]
@@ -80,13 +82,13 @@ def scan(inbox: Path, ready_seconds: int = 120) -> dict:
             "other_files": [],
             "move": [str(p) for p in parts],
         }
-        (jobs if _ready(parts, ready_seconds) else waiting).append(job)
+        (jobs if job["name"] in trusted or _ready(parts, ready_seconds) else waiting).append(job)
 
     for n in (p for p in notes.values() if p not in used):
         used.add(n)
         job = {"name": n.stem, "kind": "request-only", "sheets": [], "request_files": [str(n)],
                "other_files": [], "move": [str(n)]}
-        (jobs if _ready([n], ready_seconds) else waiting).append(job)
+        (jobs if job["name"] in trusted or _ready([n], ready_seconds) else waiting).append(job)
 
     unknown = [p.name for p in loose if p not in used]
     return {"ready": jobs, "waiting": waiting, "unrecognised": unknown}

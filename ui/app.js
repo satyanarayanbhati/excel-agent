@@ -45,7 +45,7 @@
   }
   async function call(name, ...args) {
     const r = await api[name](...args);
-    if (r && r.ok === false) throw new Error(r.error || 'Something went wrong');
+    if (r && r.ok === false) { const err = new Error(r.error || 'Something went wrong'); err.data = r; throw err; }
     return r;
   }
 
@@ -388,23 +388,51 @@
   $$('input[name=jobmode]').forEach((r) => (r.onchange = () => ($('#modeHint').textContent = MODE_HINTS[jobMode()])));
   $('#modeHint').textContent = MODE_HINTS.auto;
   $$('#examples .chip').forEach((c) => (c.onclick = () => { $('#instr').value = c.dataset.t; $('#instr').focus(); }));
-  $('#instr').addEventListener('input', () => { noFileOk = false; notSheetOk = false; $('#composeMsg').classList.remove('warn'); });
+  $('#instr').addEventListener('input', () => { noFileOk = false; notSheetOk = false; dupOk = false; $('#composeMsg').classList.remove('warn'); });
   $('#clearStage').onclick = () => { staged = []; renderStaged(); $('#instr').value = ''; $('#jobName').value = ''; $('#composeMsg').textContent = ''; };
+  let sending = false;   // one send at a time: double-clicks are ignored
+  let dupOk = false;     // the user chose to add an exact duplicate anyway
   $('#compose').onsubmit = async (e) => {
     e.preventDefault();
+    if (sending) return;
+    sending = true;
+    const btn = $('#send'); const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try { await submitJob(); } finally { sending = false; btn.disabled = false; btn.textContent = label; sendLabel(); }
+  };
+  function dupMessage(err) {
+    if (err.data && err.data.duplicate) {
+      dupOk = true;
+      $('#composeMsg').classList.add('warn');
+      $('#composeMsg').textContent = err.message;
+      return true;
+    }
+    return false;
+  }
+  function sentMessage(r, what) {
+    const m = $('#composeMsg'); m.classList.remove('warn');
+    m.textContent = r.queued ? `Added ${what} to the queue. It starts as soon as the current job finishes.`
+      : $('#runNow').checked ? `Added ${what} and started the agent.` : `Added ${what} to the inbox. It runs at the next check.`;
+  }
+  let busyJob = '';
+  function sendLabel() {
+    if (sending) return;
+    $('#send').textContent = busyJob ? 'Add to queue' : 'Send to agent';
+    $('#send').title = busyJob ? `The agent is busy with “${busyJob}”. New jobs start right after it.` : '';
+  }
+  async function submitJob() {
     if (staged.some((f) => !f.path && !f.b64)) { $('#composeMsg').textContent = 'Still reading a file, try again in a moment.'; return; }
     const files = staged.map((f) => (f.path ? { path: f.path } : { name: f.name, b64: f.b64 }));
     if (qaSel) {
       const a = QA.find((x) => x.id === qaSel);
-      $('#send').disabled = true;
       try {
-        const r = await call('add_quick_job', qaSel, qaParams(), files, $('#jobName').value.trim(), $('#runNow').checked);
-        $('#composeMsg').classList.remove('warn');
-        $('#composeMsg').textContent = `Started “${a.label}” on ${r.name}. Quick actions usually finish in a few seconds; the result opens from Jobs.`;
+        const r = await call('add_quick_job', qaSel, qaParams(), files, $('#jobName').value.trim(), $('#runNow').checked, dupOk);
+        dupOk = false;
+        sentMessage(r, `“${a.label}” on ${r.name}`);
+        if (!r.queued) $('#composeMsg').textContent += ' Quick actions usually finish in a few seconds.';
         staged = []; renderStaged(); $('#jobName').value = ''; qaColumns = []; renderQAPanel();
         poll();
-      } catch (err) { $('#composeMsg').classList.add('warn'); $('#composeMsg').textContent = err.message; }
-      $('#send').disabled = false;
+      } catch (err) { if (!dupMessage(err)) { $('#composeMsg').classList.add('warn'); $('#composeMsg').textContent = err.message; } }
       return;
     }
     const instr = $('#instr').value.trim();
@@ -428,20 +456,19 @@
       return;
     }
     noFileOk = false; $('#composeMsg').classList.remove('warn');
-    $('#send').disabled = true;
     try {
       const mode = notSheetOk && !files.length && jobMode() === 'auto' ? 'build' : jobMode();  // "send anyway"
-      const r = await call('add_job', files, instr, $('#jobName').value.trim(), $('#runNow').checked, mode);
-      notSheetOk = false;
-      $('#composeMsg').textContent = `Added “${r.name}” to the inbox${$('#runNow').checked ? ' and started the agent.' : '. It runs at the next check.'}`;
+      const r = await call('add_job', files, instr, $('#jobName').value.trim(), $('#runNow').checked, mode, dupOk);
+      notSheetOk = false; dupOk = false;
+      sentMessage(r, `“${r.name}”`);
       staged = []; renderStaged(); $('#instr').value = ''; $('#jobName').value = '';
       poll();
-    } catch (err) { $('#composeMsg').textContent = err.message; }
-    $('#send').disabled = false;
-  };
+    } catch (err) { if (!dupMessage(err)) $('#composeMsg').textContent = err.message; }
+  }
   $('#runNowBtn').onclick = runNow; $('#aRun').onclick = runNow;
   $('#aStop').onclick = () => call('stop').then(() => toast('Stopping after the current step…'));
   function runNow() { call('run_now').then((r) => r.message && toast(r.message)).catch((e) => toast(e.message, 'error')); }
+  window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && document.activeElement?.id === 'instr') $('#compose').requestSubmit(); });
 
   // ---------- status polling ----------
   async function poll() {
@@ -462,6 +489,8 @@
     $('#sQueue').textContent = waiting; $('#sQueueB').textContent = ready ? `${ready} ready` : '';
     const rq = $('#rQueue'); rq.hidden = !waiting; rq.textContent = waiting;
     renderError(st.last_error, st.last_error_fix);
+    busyJob = st.running ? (st.current?.job || 'the inbox') : '';
+    sendLabel();
 
     const q = $('#queue');
     q.innerHTML = st.queue.length ? '' : '<li class="empty-li">Nothing waiting. Drop a file above.</li>';

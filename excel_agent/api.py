@@ -34,6 +34,45 @@ class Api:
         self._s = settings
         self._e = engine
         self._window = None
+        self._recent: dict = {}  # job fingerprint -> job name, to catch the same job sent twice
+
+    # ---------- duplicate protection ----------
+    @staticmethod
+    def _fingerprint(kind: str, text: str, files: list) -> str:
+        import hashlib
+        h = hashlib.sha256((kind + "\0" + (text or "").strip()).encode("utf-8"))
+        for f in files:
+            if f.get("b64"):
+                h.update(b"\0b64" + hashlib.sha256(f["b64"].encode("ascii", "ignore")).digest())
+                h.update((f.get("name") or "").encode("utf-8"))
+            elif f.get("path"):
+                p = Path(f["path"])
+                st = p.stat() if p.exists() else None
+                h.update(f"\0{p.resolve()}|{st.st_size if st else 0}|{int(st.st_mtime) if st else 0}".encode("utf-8"))
+        return h.hexdigest()
+
+    def _still_pending(self, name: str) -> bool:
+        if (self._e.current or {}).get("job") == name:
+            return True
+        ib = self._s.folder("inbox")
+        return (ib / name).exists() or any(ib.glob(f"{name}.*"))
+
+    def _duplicate(self, fp: str):
+        name = self._recent.get(fp)
+        if name and self._still_pending(name):
+            state = "running now" if (self._e.current or {}).get("job") == name else "waiting in the inbox"
+            return {"ok": False, "duplicate": True, "job": name,
+                    "error": f"This exact job is already {state} (“{name}”). Press Send again to add it a second time."}
+        return None
+
+    def _queued(self, res: dict, fp: str, run_now: bool) -> dict:
+        self._recent[fp] = res["name"]
+        self._e.trusted.add(res["name"])
+        res["queued"] = False
+        if run_now:
+            r = self._e.run_now()
+            res["queued"] = bool(r.get("queued"))
+        return res
 
     def set_window(self, w):
         self._window = w
@@ -180,7 +219,7 @@ class Api:
             shutil.rmtree(tmp, ignore_errors=True)
 
     @safe
-    def add_quick_job(self, action: str, params: dict, files: list, job_name: str = "", run_now: bool = True):
+    def add_quick_job(self, action: str, params: dict, files: list, job_name: str = "", run_now: bool = True, force: bool = False):
         if action not in actions.BY_ID:
             raise ValueError("Unknown quick action.")
         a = actions.BY_ID[action]
@@ -191,13 +230,15 @@ class Api:
         for p in a["params"]:
             if p.get("required") and not params.get(p["id"]):
                 raise ValueError(f"Choose “{p['label']}”.")
-        text = f"#action: {action}\n{json.dumps(params, ensure_ascii=False)}"
+        text = f"#action: {action}\n{json.dumps(params, ensure_ascii=False, sort_keys=True)}"
+        fp = self._fingerprint("quick", text, files)
+        dup = None if force else self._duplicate(fp)
+        if dup:
+            return dup
         name = job_name or (Path(files[0].get("name") or files[0]["path"]).stem + f" - {a['label'].lower()}")
         res = inbox.add_job(self._s.folder("inbox"), files, text, name if len(files) > 1 or job_name else "")
         self._e.log(f"Added quick action to inbox: {a['label']} on {res['name']}")
-        if run_now and not self._e.running:
-            self._e.run_now()
-        return res
+        return self._queued(res, fp, run_now)
 
     @safe
     def check_request(self, text: str):
@@ -237,7 +278,8 @@ class Api:
 
     # ---------- jobs ----------
     @safe
-    def add_job(self, files: list, instructions: str = "", job_name: str = "", run_now: bool = True, mode: str = "auto"):
+    def add_job(self, files: list, instructions: str = "", job_name: str = "", run_now: bool = True, mode: str = "auto",
+                force: bool = False):
         if mode == "edit":
             if len(files) != 1 or not (files[0].get("name") or files[0].get("path", "")).lower().endswith((".xlsx", ".xlsm")):
                 raise ValueError("Edit-in-place works on exactly one .xlsx or .xlsm file.")
@@ -245,11 +287,13 @@ class Api:
                 raise ValueError("Say what to change in the workbook.")
         if mode in ("edit", "build") and instructions.strip():
             instructions = f"#mode: {mode}\n{instructions}"
+        fp = self._fingerprint("ai", instructions, files)
+        dup = None if force else self._duplicate(fp)
+        if dup:
+            return dup
         res = inbox.add_job(self._s.folder("inbox"), files, instructions, job_name)
         self._e.log(f"Added to inbox: {res['name']} ({', '.join(res['files'])})")
-        if run_now and not self._e.running:
-            self._e.run_now()
-        return res
+        return self._queued(res, fp, run_now)
 
     @safe
     def run_now(self):
