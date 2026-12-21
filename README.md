@@ -7,7 +7,7 @@ A standalone Windows and Mac app that does spreadsheet work for you. Drop in an 
 
 Nothing else is needed on the computer: no Claude and no Python. Microsoft Excel is optional; with it, formula results are checked for real.
 
-This README describes version 1.4.4 (the source in this repository). Ready-made installers are on the [Releases](../../releases) page; a release may be older than the source.
+This README describes version 1.4.5 (the source in this repository). Ready-made installers are on the [Releases](../../releases) page; a release may be older than the source.
 
 ## Using it
 

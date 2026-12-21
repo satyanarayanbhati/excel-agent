@@ -48,7 +48,9 @@ def main():
         func=on_start,
         debug=bool(os.environ.get("EXCEL_AGENT_DEBUG")),
         private_mode=True,  # no web cache between launches, so an updated app never shows an old page
-        icon=str(resource("assets", "icon.png")),
+        # Windows only takes .ico icons here (a .png throws before the window appears); with no
+        # icon it uses the .exe's own icon, which is the app icon.
+        icon=None if sys.platform == "win32" else str(resource("assets", "icon.png")),
     )
 
 
