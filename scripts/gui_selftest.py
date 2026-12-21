@@ -21,7 +21,7 @@ else:
     logs = home / "Library" / "Application Support" / "ExcelAgent"
 p = subprocess.Popen([exe], env=env)
 t0 = time.time()
-while time.time() - t0 < 150 and p.poll() is None:
+while time.time() - t0 < 180 and p.poll() is None:
     if out.exists() and "SELFTEST {" in out.read_text(encoding="utf-8", errors="replace"):
         break
     time.sleep(1)
@@ -36,6 +36,6 @@ for name in ("crash.log", "app.log"):
     print(f"--- {name} ---")
     print(f.read_text(encoding="utf-8", errors="replace")[-6000:] if f.exists() else "(none)")
 text = out.read_text(encoding="utf-8", errors="replace") if out.exists() else ""
-ok = "SELFTEST {" in text and '"providers":3' in text   # the page loaded and the app answered it
+ok = "SELFTEST {" in text and '"providers":3' in text and '"quickActions":7' in text   # the page loaded and the app answered it
 print("GUI SELF-TEST", "PASSED" if ok else "FAILED")
 sys.exit(0 if ok else 1)

@@ -80,6 +80,8 @@ class Api:
     # ---------- start-up ----------
     @safe
     def bootstrap(self):
+        import logging
+        logging.getLogger("excel_agent").info("page asked for bootstrap")
         s = self._s.get()
         return {
             "version": __version__,

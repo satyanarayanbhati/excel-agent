@@ -1,3 +1,7 @@
+// Start-up diagnostics, read by the self-test and handy in the web inspector.
+window.__diag = { errors: [], started: false, bootstrapped: false, via: '' };
+window.addEventListener('error', (e) => window.__diag.errors.push(String(e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__diag.errors.push('promise: ' + String((e.reason && e.reason.message) || e.reason)));
 {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -725,9 +729,12 @@
   }
 
   // ---------- start ----------
-  async function start(a) {
+  async function start(a, via) {
+    if (api) return;  // already started (ready event and polling can both fire)
     api = a;
+    window.__diag.started = true; window.__diag.via = via || '';
     try { B = await call('bootstrap'); } catch (e) { document.body.textContent = 'Could not start: ' + e.message; return; }
+    window.__diag.bootstrapped = true;
     saved = clone(B.settings); S = clone(B.settings);
     fillStatic(); fillForm(); updateBanners(); showModel();
     try { QA = (await call('quick_actions')).actions || []; } catch (e) { QA = []; }
@@ -735,7 +742,18 @@
     loadRecent();
     poll(); polling = setInterval(poll, 1500);
   }
-  if (window.pywebview?.api) start(window.pywebview.api);
-  else window.addEventListener('pywebviewready', () => start(window.pywebview.api));
+  // The app's functions appear on window.pywebview.api. Start on the ready event, and also
+  // poll for them: on Windows the event can fire before this script is listening.
+  const ready = () => window.pywebview && window.pywebview.api && typeof window.pywebview.api.bootstrap === 'function';
+  if (ready()) start(window.pywebview.api, 'immediate');
+  else {
+    window.addEventListener('pywebviewready', () => { if (ready()) start(window.pywebview.api, 'event'); });
+    const t0 = Date.now();
+    const poll = setInterval(() => {
+      if (api) { clearInterval(poll); return; }
+      if (ready()) { clearInterval(poll); start(window.pywebview.api, 'poll'); }
+      else if (Date.now() - t0 > 60000) { clearInterval(poll); }
+    }, 250);
+  }
   setTimeout(() => { if (!api && window.ExcelAgentDemo) start(window.ExcelAgentDemo()); }, 800);
 }

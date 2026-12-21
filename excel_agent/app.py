@@ -64,12 +64,22 @@ def _say(line: str):
 
 
 def _selftest(window):
-    """Started with EXCEL_AGENT_SELFTEST=1: checks the page booted, prints the result, closes."""
+    """Started with EXCEL_AGENT_SELFTEST=1: waits for the page to finish starting (up to 45 s),
+    reports what it shows and any script errors, then closes."""
     import json
     import time
 
-    time.sleep(6)
+    t0 = time.time()
     try:
+        while True:
+            time.sleep(1)
+            d = window.evaluate_js("JSON.stringify({diag: window.__diag || null, about: (document.querySelector('#about') || {}).textContent || '',"
+                                   " hasBridge: !!(window.pywebview && window.pywebview.api),"
+                                   " fns: window.pywebview && window.pywebview.api ? Object.keys(window.pywebview.api).length : 0})")
+            d = json.loads(d) if isinstance(d, str) else (d or {})
+            if d.get("about") or time.time() - t0 > 45:
+                _say(f"SELFTEST waited {time.time() - t0:.0f}s; diagnostics {json.dumps(d)[:1500]}")
+                break
         _selftest_check(window, json)
     except Exception as e:  # noqa: BLE001
         _say(f"SELFTEST FAILED {type(e).__name__}: {e}")
@@ -82,7 +92,7 @@ def _selftest_check(window, json):
         "JSON.stringify({about: document.querySelector('#about').textContent,"
         " state: document.querySelector('#agentState').textContent,"
         " providers: document.querySelectorAll('#provSeg button').length,"
-
+        " quickActions: document.querySelectorAll('#qaChips .qa-card').length,"
         " helpSections: document.querySelectorAll('.hsec').length,"
         " helpStyled: getComputedStyle(document.querySelector('.flow')).display,"
         " font: document.fonts.check('16px Outfit'), accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),"
