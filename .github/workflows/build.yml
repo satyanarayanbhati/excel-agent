@@ -37,6 +37,8 @@ jobs:
       - run: pyinstaller --noconfirm --clean ExcelAgent.spec
       - name: Smoke test the packaged app
         run: python scripts/smoke_frozen.py dist\ExcelAgent\ExcelAgent.exe
+      - name: Open the packaged app's window (self-test)
+        run: python scripts/gui_selftest.py dist\ExcelAgent\ExcelAgent.exe
       - name: Zip
         run: Compress-Archive -Path dist\ExcelAgent\* -DestinationPath dist\Excel-Agent-windows.zip
       - name: Installer
@@ -61,6 +63,8 @@ jobs:
       - run: pyinstaller --noconfirm --clean ExcelAgent.spec
       - name: Smoke test the packaged app
         run: python scripts/smoke_frozen.py "dist/Excel Agent.app/Contents/MacOS/ExcelAgent"
+      - name: Open the packaged app's window (self-test)
+        run: python scripts/gui_selftest.py "dist/Excel Agent.app/Contents/MacOS/ExcelAgent"
       - run: cd dist && ditto -c -k --keepParent "Excel Agent.app" Excel-Agent-mac.zip
       - uses: actions/upload-artifact@v4
         with:

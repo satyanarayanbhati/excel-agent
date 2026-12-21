@@ -37,6 +37,8 @@ def main():
     )
     api.set_window(window)
     window.events.closing += lambda: engine.shutdown()
+    if os.environ.get("EXCEL_AGENT_SELFTEST"):
+        _say(f"SELFTEST window created on {sys.platform}; starting the GUI")
     def on_start():
         engine.start()
         if os.environ.get("EXCEL_AGENT_SELFTEST"):
@@ -50,6 +52,15 @@ def main():
     )
 
 
+def _say(line: str):
+    """Self-test output: stdout, plus EXCEL_AGENT_SELFTEST_OUT (the packaged app has no console)."""
+    print(line, flush=True)
+    out = os.environ.get("EXCEL_AGENT_SELFTEST_OUT")
+    if out:
+        with open(out, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+
+
 def _selftest(window):
     """Started with EXCEL_AGENT_SELFTEST=1: checks the page booted, prints the result, closes."""
     import json
@@ -59,7 +70,7 @@ def _selftest(window):
     try:
         _selftest_check(window, json)
     except Exception as e:  # noqa: BLE001
-        print("SELFTEST FAILED", e, flush=True)
+        _say(f"SELFTEST FAILED {type(e).__name__}: {e}")
     finally:
         window.destroy()
 
@@ -77,7 +88,7 @@ def _selftest_check(window, json):
         " search: (() => { const i = document.querySelector('#helpSearch'); i.value = '429';"
         "   i.dispatchEvent(new Event('input')); const n = [...document.querySelectorAll('.hsec')].filter(s => !s.hidden).length;"
         "   i.value = ''; i.dispatchEvent(new Event('input')); return n; })()})")
-    print("SELFTEST", r if isinstance(r, str) else json.dumps(r), flush=True)
+    _say("SELFTEST " + (r if isinstance(r, str) else json.dumps(r)))
 
 
 if __name__ == "__main__":
